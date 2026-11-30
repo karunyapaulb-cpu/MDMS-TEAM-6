@@ -1,43 +1,25 @@
-import { useEffect, useState } from "react";
+import { useCallback, useState } from "react";
 import { Link } from "react-router-dom";
+
 import DataTable from "../../../shared/components/DataTable";
 import PageHeader from "../../../shared/components/PageHeader";
 import StatusBadge from "../../../shared/components/StatusBadge";
+
+import useApi from "../../../shared/hooks/useApi";
 import { getBills } from "../services/billService";
+
 import type { Bill } from "../types/bill";
 
 export default function Bills() {
-  const [bills, setBills] = useState<Bill[]>([]);
   const [status, setStatus] = useState("");
   const [page, setPage] = useState(1);
-  const [total, setTotal] = useState(0);
-  const [loading, setLoading] = useState(true);
-  const [error, setError] = useState("");
 
-  useEffect(() => {
-    let active = true;
+  const request = useCallback(() => getBills(3, status, page), [status, page]);
 
-    setLoading(true);
-    setError("");
+  const { data, loading, error } = useApi(request);
 
-    getBills(3, status, page)
-      .then(({ data }) => {
-        if (active) {
-          setBills(data.items);
-          setTotal(data.total);
-        }
-      })
-      .catch(() => {
-        if (active) setError("Unable to load bills.");
-      })
-      .finally(() => {
-        if (active) setLoading(false);
-      });
-
-    return () => {
-      active = false;
-    };
-  }, [status, page]);
+  const bills: Bill[] = data?.items ?? [];
+  const total = data?.total ?? 0;
 
   return (
     <>

@@ -16,7 +16,7 @@ import { getUserDashboard, getUserConsumption } from "../services/userService";
 export default function Dashboard() {
   const [range, setRange] = useState<TimeRange>("Week");
 
-  const summary = useApi(useCallback(getUserDashboard, []));
+  const summary = useApi(useCallback(()=>getUserDashboard(), []));
 
   const chart = useApi(useCallback(() => getUserConsumption(range), [range]));
 

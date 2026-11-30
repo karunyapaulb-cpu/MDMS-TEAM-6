@@ -33,7 +33,7 @@ export default function AlertTable({
 
   const { data, loading, error } = useApi(request);
 
-  const zones = useApi(useCallback(getZones, []));
+  const zones = useApi(useCallback(() => getZones(), []));
 
   const columns: Column<Alert>[] = [
     { header: "ID", render: (a) => a.id },
