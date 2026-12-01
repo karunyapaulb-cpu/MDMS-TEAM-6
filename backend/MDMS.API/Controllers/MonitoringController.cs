@@ -1,18 +1,31 @@
 using Microsoft.AspNetCore.Mvc;
 using Microsoft.EntityFrameworkCore;
 using MDMS.API.Data;
-
+using Microsoft.AspNetCore.Authorization;
+using MDMS.API.Services;
 namespace MDMS.API.Controllers;
 
+[Authorize]
 [ApiController]
 [Route("api")]
-public class MonitoringController(MdmsDbContext db)
+public class MonitoringController(
+    MdmsDbContext db,
+    CurrentUserService current)
     : ControllerBase
 {
+
+    [Authorize(Roles = "Enterprise,ZoneAdmin")]
     [HttpGet("alerts")]
     public async Task<IActionResult> GetAlerts(
         int? zoneId, string? severity, string? status)
     {
+        if (current.IsZoneAdmin)
+    {
+        zoneId = current.ZoneId;
+
+        if (zoneId == null)
+            return Forbid();
+    }
         var query = db.Alerts.AsQueryable();
 
         if (zoneId.HasValue)
@@ -33,6 +46,8 @@ public class MonitoringController(MdmsDbContext db)
     public async Task<IActionResult> GetNotifications(
         int userId, bool unreadOnly = false)
     {
+        userId = current.UserId;
+
         var query = db.Notifications
             .Where(x => x.UserId == userId);
 
@@ -44,6 +59,7 @@ public class MonitoringController(MdmsDbContext db)
             .ToListAsync());
     }
 
+    [Authorize(Roles = "Enterprise")]
     [HttpGet("audit-logs")]
     public async Task<IActionResult> GetAuditLogs(
         string? user, string? status, DateTime? date)
@@ -65,9 +81,17 @@ public class MonitoringController(MdmsDbContext db)
             .ToListAsync());
     }
 
+    [Authorize(Roles = "Enterprise,ZoneAdmin")]
     [HttpGet("settings")]
     public async Task<IActionResult> GetSettings(int? zoneId)
     {
+        if (current.IsZoneAdmin)
+    {
+        zoneId = current.ZoneId;
+
+        if (zoneId == null)
+            return Forbid();
+    }
         var settings = await db.Settings
             .FirstOrDefaultAsync(x => x.ZoneId == zoneId);
 

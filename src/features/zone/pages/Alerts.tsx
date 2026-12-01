@@ -1,9 +1,11 @@
 import PageHeader from "../../../shared/components/PageHeader";
 import AlertTable from "../../../shared/components/AlertTable";
 
-import { DEMO_ZONE_ID } from "../../../services/demoConfig";
+import useAuth from "../../auth/hooks/useAuth";
 
 export default function Alerts() {
+  const { user } = useAuth();
+  const zoneId = user?.zoneId ?? undefined;
   return (
     <>
       <PageHeader
@@ -11,7 +13,7 @@ export default function Alerts() {
         subtitle="Monitor meter alerts in your zone"
       />
 
-      <AlertTable zoneId={DEMO_ZONE_ID} />
+      <AlertTable zoneId={zoneId} />
     </>
   );
 }

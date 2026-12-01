@@ -1,15 +1,25 @@
-
 using Microsoft.AspNetCore.Mvc;
 using Microsoft.EntityFrameworkCore;
 using MDMS.API.Data;
+using Microsoft.AspNetCore.Authorization;
+using MDMS.API.Services;
+using MDMS.API.DTOs;
+using MDMS.API.Models;
 
 namespace MDMS.API.Controllers;
 
+[Authorize]
 [ApiController]
 [Route("api/meters")]
-public class MetersController(MdmsDbContext db)
+public class MetersController(
+    MdmsDbContext db,
+    CurrentUserService current)
     : ControllerBase
 {
+    // ==========================================
+    // GET ALL METERS
+    // ==========================================
+
     [HttpGet]
     public async Task<IActionResult> GetMeters(
         int? zoneId,
@@ -21,11 +31,31 @@ public class MetersController(MdmsDbContext db)
         string sortBy = "id",
         string sortDirection = "asc")
     {
-        // 1. Validate pagination
+        // Role-based access restrictions
+
+        if (current.IsZoneAdmin)
+        {
+            zoneId = current.ZoneId;
+
+            if (zoneId == null)
+                return Forbid();
+        }
+        else if (current.IsConsumer)
+        {
+            userId = current.UserId;
+        }
+        else if (!current.IsEnterprise)
+        {
+            return Forbid();
+        }
+
+        // Pagination validation
+
         page = Math.Max(1, page);
         pageSize = Math.Clamp(pageSize, 1, 100);
 
-        // 2. Create query
+        // Join meters, users and zones
+
         var query =
             from meter in db.Meters
             join user in db.Users
@@ -47,7 +77,8 @@ public class MetersController(MdmsDbContext db)
                 meter.TariffCategory
             };
 
-        // 3. Apply filters
+        // Filtering
+
         if (zoneId.HasValue)
             query = query.Where(x => x.ZoneId == zoneId);
 
@@ -62,16 +93,17 @@ public class MetersController(MdmsDbContext db)
                 x => x.MeterNumber.Contains(search)
                   || x.Owner.Contains(search));
 
-        // 4. Count filtered records
+        // Total matching records
+
         int total = await query.CountAsync();
 
-        // 5. Determine sorting direction
+        // Sorting
+
         bool desc = string.Equals(
             sortDirection,
             "desc",
             StringComparison.OrdinalIgnoreCase);
 
-        // 6. Apply sorting
         var sortedQuery = sortBy switch
         {
             "meterNumber" => desc
@@ -91,33 +123,337 @@ public class MetersController(MdmsDbContext db)
                 : query.OrderBy(x => x.Id)
         };
 
-        // 7. Apply pagination
+        // Pagination
+
         var items = await sortedQuery
             .ThenBy(x => x.Id)
             .Skip((page - 1) * pageSize)
             .Take(pageSize)
             .ToListAsync();
 
-        // 8. Return response
-        return Ok(new { items, total, page, pageSize });
+        return Ok(new
+        {
+            items,
+            total,
+            page,
+            pageSize
+        });
     }
+
+    // ==========================================
+    // GET INDIVIDUAL METER
+    // ==========================================
 
     [HttpGet("{id:int}")]
     public async Task<IActionResult> GetMeter(int id)
     {
         var meter = await db.Meters.FindAsync(id);
 
-        return meter == null
-            ? NotFound()
-            : Ok(meter);
+        if (meter == null)
+            return NotFound();
+
+        // Ownership verification
+
+        if (!current.CanAccessMeter(
+            meter.ZoneId,
+            meter.UserId))
+        {
+            return Forbid();
+        }
+
+        return Ok(meter);
     }
+
+    // ==========================================
+    // GET INDIVIDUAL METER READINGS
+    // ==========================================
 
     [HttpGet("{id:int}/readings")]
     public async Task<IActionResult> GetReadings(int id)
     {
-        return Ok(await db.Readings
+        var meter = await db.Meters.FindAsync(id);
+
+        if (meter == null)
+            return NotFound();
+
+        // Ownership verification
+
+        if (!current.CanAccessMeter(
+            meter.ZoneId,
+            meter.UserId))
+        {
+            return Forbid();
+        }
+
+        var readings = await db.Readings
             .Where(x => x.MeterId == id)
             .OrderBy(x => x.Date)
-            .ToListAsync());
+            .ToListAsync();
+
+        return Ok(readings);
+    }
+
+    // ==========================================
+    // STEP 43 - CREATE METER
+    // ==========================================
+
+    [Authorize(Roles = "ZoneAdmin")]
+    [HttpPost]
+    public async Task<IActionResult> CreateMeter(
+        MeterRequest request)
+    {
+        if (current.ZoneId == null)
+            return Forbid();
+
+        // Verify customer
+
+        var owner = await db.Users.FindAsync(
+            request.UserId);
+
+        if (owner == null ||
+            owner.Role != "Consumer" ||
+            owner.Status != "Active")
+        {
+            return BadRequest(new
+            {
+                message = "Select an active customer."
+            });
+        }
+
+        // Verify customer belongs to the same zone
+
+        if (owner.ZoneId != current.ZoneId)
+            return Forbid();
+
+        // Verify zone is active
+
+        var zone = await db.Zones.FindAsync(
+            current.ZoneId.Value);
+
+        if (zone?.Status != "Active")
+        {
+            return BadRequest(new
+            {
+                message = "The zone must be active."
+            });
+        }
+
+        // Check duplicate meter number
+
+        var meterNumber = request.MeterNumber.Trim();
+
+        if (await db.Meters.AnyAsync(
+            m => m.MeterNumber == meterNumber))
+        {
+            return Conflict(new
+            {
+                message = "Meter number already exists."
+            });
+        }
+
+        // Create meter
+
+        var meter = new Meter
+        {
+            MeterNumber = meterNumber,
+            UserId = owner.Id,
+            ZoneId = current.ZoneId.Value,
+            Address = request.Address.Trim(),
+            TariffCategory = request.TariffCategory.Trim(),
+            Status = "Active",
+            InstalledDate = DateTime.UtcNow,
+            LastReading = 0
+        };
+
+        db.Meters.Add(meter);
+
+        await db.SaveChangesAsync();
+
+        return Ok(meter);
+    }
+
+    // ==========================================
+    // STEP 44 - UPDATE METER
+    // ==========================================
+
+    [Authorize(Roles = "Enterprise,ZoneAdmin")]
+    [HttpPut("{id:int}")]
+    public async Task<IActionResult> UpdateMeter(
+        int id,
+        MeterRequest request)
+    {
+        var meter = await db.Meters.FindAsync(id);
+
+        if (meter == null)
+            return NotFound();
+
+        // Verify zone access
+
+        if (!current.CanAccessZone(meter.ZoneId))
+            return Forbid();
+
+        // Verify customer
+
+        var owner = await db.Users.FindAsync(
+            request.UserId);
+
+        if (owner == null ||
+            owner.Role != "Consumer" ||
+            owner.ZoneId != meter.ZoneId ||
+            owner.Status != "Active")
+        {
+            return BadRequest(new
+            {
+                message =
+                    "Select an active customer from the same zone."
+            });
+        }
+
+        // Check duplicate meter number
+
+        var meterNumber = request.MeterNumber.Trim();
+
+        if (await db.Meters.AnyAsync(m =>
+            m.Id != id &&
+            m.MeterNumber == meterNumber))
+        {
+            return Conflict(new
+            {
+                message = "Meter number already exists."
+            });
+        }
+
+        // Update meter details
+
+        meter.MeterNumber = meterNumber;
+        meter.UserId = owner.Id;
+        meter.Address = request.Address.Trim();
+        meter.TariffCategory = request.TariffCategory.Trim();
+
+        await db.SaveChangesAsync();
+
+        return Ok(meter);
+    }
+
+    // ==========================================
+    // STEP 45 - ACTIVATE / DEACTIVATE METER
+    // ==========================================
+
+    [Authorize(Roles = "Enterprise,ZoneAdmin")]
+    [HttpPatch("{id:int}/status")]
+    public async Task<IActionResult> UpdateStatus(
+        int id,
+        StatusRequest request)
+    {
+        var meter = await db.Meters.FindAsync(id);
+
+        if (meter == null)
+            return NotFound();
+
+        // Verify zone access
+
+        if (!current.CanAccessZone(meter.ZoneId))
+            return Forbid();
+
+        // Validate status
+
+        if (request.Status != "Active" &&
+            request.Status != "Deactivated")
+        {
+            return BadRequest(new
+            {
+                message = "Invalid meter status."
+            });
+        }
+
+        // Check customer and zone before activation
+
+        if (request.Status == "Active")
+        {
+            var owner = await db.Users.FindAsync(
+                meter.UserId);
+
+            var zone = await db.Zones.FindAsync(
+                meter.ZoneId);
+
+            if (owner?.Status != "Active" ||
+                zone?.Status != "Active")
+            {
+                return BadRequest(new
+                {
+                    message =
+                        "The customer and zone must be active."
+                });
+            }
+        }
+
+        // Update status
+
+        meter.Status = request.Status;
+
+        await db.SaveChangesAsync();
+
+        return Ok(meter);
+    }
+
+    // ==========================================
+    // STEP 46 - BULK DEACTIVATE METERS
+    // ==========================================
+
+    [Authorize(Roles = "ZoneAdmin")]
+    [HttpPost("bulk-deactivate")]
+    public async Task<IActionResult> BulkDeactivate(
+        BulkDeactivateRequest request)
+    {
+        if (current.ZoneId == null)
+            return Forbid();
+
+        // Remove duplicate IDs
+
+        var ids = request.Ids
+            .Distinct()
+            .ToArray();
+
+        if (ids.Length == 0)
+        {
+            return BadRequest(new
+            {
+                message = "Select at least one meter."
+            });
+        }
+
+        // Retrieve selected meters
+
+        var meters = await db.Meters
+            .Where(m => ids.Contains(m.Id))
+            .ToListAsync();
+
+        // Verify all selected meters exist
+
+        if (meters.Count != ids.Length)
+            return NotFound();
+
+        // Verify all meters belong to the admin's zone
+
+        if (meters.Any(
+            m => m.ZoneId != current.ZoneId))
+        {
+            return Forbid();
+        }
+
+        // Deactivate selected meters
+
+        foreach (var meter in meters)
+        {
+            meter.Status = "Deactivated";
+        }
+
+        await db.SaveChangesAsync();
+
+        return Ok(new
+        {
+            message = "Selected meters deactivated.",
+            count = meters.Count
+        });
     }
 }

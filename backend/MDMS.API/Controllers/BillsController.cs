@@ -1,12 +1,17 @@
 using Microsoft.AspNetCore.Mvc;
 using Microsoft.EntityFrameworkCore;
 using MDMS.API.Data;
-
+using Microsoft.AspNetCore.Authorization;
+using MDMS.API.Services;
 namespace MDMS.API.Controllers;
 
+
+[Authorize(Roles = "Consumer")]
 [ApiController]
 [Route("api/bills")]
-public class BillsController(MdmsDbContext db)
+public class BillsController(
+    MdmsDbContext db,
+    CurrentUserService current)
     : ControllerBase
 {
     [HttpGet]
@@ -18,6 +23,7 @@ public class BillsController(MdmsDbContext db)
     {
         page = Math.Max(1, page);
         pageSize = Math.Clamp(pageSize, 1, 100);
+        userId=current.UserId;
 
         var query = db.Bills
             .Where(x => x.UserId == userId);
@@ -43,7 +49,10 @@ public class BillsController(MdmsDbContext db)
 
         if (bill == null)
             return NotFound();
-
+        if (bill.UserId != current.UserId)
+        {
+            return Forbid();
+        }
         var days = await db.BillDays
             .Where(x => x.BillId == id)
             .OrderBy(x => x.Date)

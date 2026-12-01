@@ -1,3 +1,4 @@
+using System.Text.Json.Serialization;
 namespace MDMS.API.Models;
 
 public class Zone
@@ -9,9 +10,12 @@ public class Zone
     public string Description { get; set; } = "";
     public string Admin { get; set; } = "";
     public string Status { get; set; } = "Active";
+
+    public double Latitude { get; set; }
+    public double Longitude { get; set; }
 }
 
-public class User
+   public class User
 {
     public int Id { get; set; }
     public string Name { get; set; } = "";
@@ -20,7 +24,29 @@ public class User
     public string Role { get; set; } = "";
     public int? ZoneId { get; set; }
     public string Status { get; set; } = "Active";
+
+    public DateTime CreatedAt { get; set; } = DateTime.UtcNow;
+    public DateTime? DeactivatedAt { get; set; }
+
+    public bool EmailEnabled { get; set; } = true;
+    public bool SmsEnabled { get; set; } = true;
+
+    [System.Text.Json.Serialization.JsonIgnore]
+    public string PasswordHash { get; set; } = "";
+
+    [JsonIgnore]
+    public string SecurityStamp { get; set; } =
+        Guid.NewGuid().ToString();
+    [System.Text.Json.Serialization.JsonIgnore]
+    public string? ResetTokenHash { get; set; }
+
+    [System.Text.Json.Serialization.JsonIgnore]
+    public DateTime? ResetTokenExpiry { get; set; }
+
+    [System.Text.Json.Serialization.JsonIgnore]
+    public int TokenVersion { get; set; }
 }
+
 
 public class Meter
 {
@@ -75,6 +101,7 @@ public class Alert
     public string Severity { get; set; } = "";
     public string Status { get; set; } = "";
     public DateTime Timestamp { get; set; }
+    public bool IsRead { get; set; } = false;
 }
 
 public class Notification
@@ -113,4 +140,16 @@ public class Setting
     public string TimeZone { get; set; } = "Asia/Kolkata";
     public string Language { get; set; } = "English";
     public string Currency { get; set; } = "INR";
+}
+public class PasswordResetToken
+{
+    public int Id { get; set; }
+
+    public int UserId { get; set; }
+
+    public string TokenHash { get; set; } = "";
+
+    public DateTime ExpiresAt { get; set; }
+
+    public bool Used { get; set; } = false;
 }

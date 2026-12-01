@@ -10,8 +10,7 @@ import Toast from "../../../shared/components/Toast";
 import Skeleton from "../../../shared/components/Skeleton";
 
 import useApi from "../../../shared/hooks/useApi";
-
-import { DEMO_DATE } from "../../../services/demoConfig";
+import useAuth from "../../auth/hooks/useAuth";
 
 import {
   getZoneMeters,
@@ -20,28 +19,73 @@ import {
 } from "../services/zoneService";
 
 export default function Reports() {
+  const { user } = useAuth();
+  const zoneId = user?.zoneId;
+
+  const date = new Date().toISOString().split("T")[0];
+
   const [from, setFrom] = useState("2026-11-01");
-  const [to, setTo] = useState(DEMO_DATE);
+  const [to, setTo] = useState(date);
   const [meter, setMeter] = useState("");
   const [range, setRange] = useState("Month");
   const [page, setPage] = useState(1);
   const [message, setMessage] = useState("");
 
-  const meters = useApi(useCallback(()=>getZoneMeters(), []));
+  // Fetch zone meters
+  const meters = useApi(
+    useCallback(() => {
+      if (zoneId == null) {
+        return Promise.reject(
+          new Error("No zone assigned to this user.")
+        );
+      }
 
+      return getZoneMeters(zoneId);
+    }, [zoneId])
+  );
+
+  // Fetch zone consumption
   const chart = useApi(
-    useCallback(
-      () => getZoneConsumption(range, Number(meter) || undefined, to),
-      [range, meter, to],
-    ),
+    useCallback(() => {
+      if (zoneId == null) {
+        return Promise.reject(
+          new Error("No zone assigned to this user.")
+        );
+      }
+
+      return getZoneConsumption(
+        range,
+        zoneId,
+        Number(meter) || undefined,
+        to
+      );
+    }, [zoneId, range, meter, to])
   );
 
+  // Fetch zone readings
   const readings = useApi(
-    useCallback(
-      () => getZoneReadings(from, to, page, Number(meter) || undefined),
-      [from, to, page, meter],
-    ),
+    useCallback(() => {
+      if (zoneId == null) {
+        return Promise.reject(
+          new Error("No zone assigned to this user.")
+        );
+      }
+
+      return getZoneReadings(
+        zoneId,
+        from,
+        to,
+        page,
+        Number(meter) || undefined
+      );
+    }, [zoneId, from, to, page, meter])
   );
+
+  if (!user) return <Skeleton />;
+
+  if (zoneId == null) {
+    return <p>No zone assigned to this user.</p>;
+  }
 
   return (
     <>
@@ -51,7 +95,9 @@ export default function Reports() {
         actions={
           <button
             onClick={() =>
-              setMessage("Report parameters validated. Export comes later.")
+              setMessage(
+                "Report parameters validated. Export comes later."
+              )
             }
           >
             Generate report
@@ -76,7 +122,7 @@ export default function Reports() {
           type="date"
           value={to}
           min={from}
-          max={DEMO_DATE}
+          max={date}
           onChange={(e) => {
             setTo(e.target.value);
             setPage(1);
@@ -104,12 +150,15 @@ export default function Reports() {
           value={range}
           onChange={(e) => setRange(e.target.value)}
           options={[
+            { value: "Day", label: "Day" },
             { value: "Week", label: "Week" },
             { value: "Month", label: "Month" },
             { value: "Year", label: "Year" },
           ]}
         />
       </div>
+
+      {meters.error && <p>{meters.error}</p>}
 
       <ChartCard title="Energy usage trend">
         {chart.loading ? (
@@ -152,7 +201,10 @@ export default function Reports() {
         ]}
       />
 
-      <Toast message={message} onClose={() => setMessage("")} />
+      <Toast
+        message={message}
+        onClose={() => setMessage("")}
+      />
     </>
   );
 }

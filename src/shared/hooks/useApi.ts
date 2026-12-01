@@ -1,45 +1,76 @@
-import { useEffect, useState } from "react";
+import {
+  useCallback,
+  useEffect,
+  useState,
+} from "react";
 
 interface ApiState<T> {
   request: () => Promise<{ data: T }>;
+  version: number;
   data: T | null;
   error: string;
 }
 
-export default function useApi<T>(request: () => Promise<{ data: T }>) {
-  const [result, setResult] = useState<ApiState<T> | null>(null);
+export default function useApi<T>(
+  request: () => Promise<{ data: T }>
+) {
+  const [version, setVersion] = useState(0);
 
-  const loading = result?.request !== request;
-  const data = loading ? null : result.data;
-  const error = loading ? "" : result.error;
+  const [result, setResult] =
+    useState<ApiState<T> | null>(null);
+
+  const loading =
+    result === null ||
+    result.request !== request ||
+    result.version !== version;
+
+  const data = result?.data ?? null;
+  const error = loading ? "" : result?.error ?? "";
+
+  const refetch = useCallback(() => {
+    setVersion((v) => v + 1);
+  }, []);
 
   useEffect(() => {
     let active = true;
 
-    request()
-      .then((response) => {
+    async function load() {
+      try {
+        const response = await request();
+
         if (active) {
           setResult({
             request,
+            version,
             data: response.data,
             error: "",
           });
         }
-      })
-      .catch(() => {
+      } catch (err) {
+        console.error(err);
+
         if (active) {
           setResult({
             request,
+            version,
             data: null,
             error: "Unable to load data. Check the API.",
           });
         }
-      });
+      }
+    }
+
+    void load();
 
     return () => {
       active = false;
     };
-  }, [request]);
+  }, [request, version]);
 
-  return { data, loading, error };
+  return {
+    data,
+    loading,
+    error,
+    refetch,
+  };
 }

@@ -1,119 +1,132 @@
-import { useCallback, useState } from "react";
+import { useCallback } from "react";
 
 import PageHeader from "../../../shared/components/PageHeader";
-import Input from "../../../shared/components/Input";
-import Select from "../../../shared/components/Select";
-import Toggle from "../../../shared/components/Toggle";
-import Toast from "../../../shared/components/Toast";
-import Skeleton from "../../../shared/components/Skeleton";
+
+import SettingsEditor from "../../../shared/components/SettingsEditor";
+
+import Loader from "../../../shared/components/Loader";
 
 import useApi from "../../../shared/hooks/useApi";
 
-import type { Setting } from "../../../shared/types/models";
-
-import { getEnterpriseSettings } from "../services/enterpriseService";
-
-function ConfigurationForm({ settings }: { settings: Setting }) {
-  const [email, setEmail] = useState(settings.emailEnabled);
-  const [sms, setSms] = useState(settings.smsEnabled);
-  const [message, setMessage] = useState("");
-
-  return (
-    <form
-      className="settings-panel form-stack"
-      onSubmit={(e) => {
-        e.preventDefault();
-        setMessage("Configuration validated. No changes saved.");
-      }}
-    >
-      <h3>Data retention</h3>
-
-      <Input
-        label="Data retention period (days)"
-        type="number"
-        min={1}
-        defaultValue={settings.retentionDays}
-        required
-      />
-
-      <h3>Policies and rules</h3>
-
-      <Input
-        label="Auto-logout timer (minutes)"
-        type="number"
-        min={1}
-        defaultValue={settings.autoLogoutMinutes}
-        required
-      />
-
-      <Input
-        label="Audit log retention (days)"
-        type="number"
-        min={1}
-        defaultValue={settings.auditRetentionDays}
-        required
-      />
-
-      <h3>Localisation</h3>
-
-      <Select
-        label="Time zone"
-        defaultValue={settings.timeZone}
-        options={[
-          { value: "Asia/Kolkata", label: "Asia/Kolkata" },
-          { value: "UTC", label: "UTC" },
-        ]}
-      />
-
-      <Select
-        label="Default language"
-        defaultValue={settings.language}
-        options={[
-          { value: "English", label: "English" },
-          { value: "Kannada", label: "Kannada" },
-          { value: "Hindi", label: "Hindi" },
-        ]}
-      />
-
-      <Select
-        label="Currency"
-        defaultValue={settings.currency}
-        options={[
-          { value: "INR", label: "INR" },
-          { value: "USD", label: "USD" },
-        ]}
-      />
-
-      <h3>Notification defaults</h3>
-
-      <Toggle label="Email notifications" checked={email} onChange={setEmail} />
-
-      <Toggle label="SMS notifications" checked={sms} onChange={setSms} />
-
-      <button>Save configuration</button>
-
-      <Toast message={message} onClose={() => setMessage("")} />
-    </form>
-  );
-}
+import {
+  getEnterpriseSettings,
+  saveEnterpriseSettings,
+} from "../../../services/mdmsService";
 
 export default function Settings() {
-  const { data, loading, error } = useApi(
-    useCallback(() => getEnterpriseSettings(), []),
-  );
-
-  if (loading) return <Skeleton />;
-  if (error) return <p>{error}</p>;
-  if (!data) return null;
+  const settings = useApi(useCallback(() => getEnterpriseSettings(), []));
 
   return (
-    <>
+    <section>
       <PageHeader
-        title="Settings & Configuration"
-        subtitle="Organisation-wide policies and preferences"
+        title="Enterprise Settings"
+        subtitle="Manage global system policies and preferences"
       />
 
-      <ConfigurationForm settings={data} />
-    </>
+      {settings.error && <p role="alert">{settings.error}</p>}
+
+      {!settings.data ? (
+        settings.loading ? (
+          <Loader />
+        ) : null
+      ) : (
+        <SettingsEditor
+          initialValues={settings.data}
+          save={saveEnterpriseSettings}
+        >
+          {(values, update) => (
+            <>
+              <div className="settings-section">
+                <h3>System Policies</h3>
+
+                <label>Data Retention Period (days)</label>
+
+                <input
+                  type="number"
+                  required
+                  min={1}
+                  max={3650}
+                  value={values.retentionDays}
+                  onChange={(e) =>
+                    update("retentionDays", Number(e.target.value))
+                  }
+                />
+
+                <label>Auto Logout Duration (minutes)</label>
+
+                <input
+                  type="number"
+                  required
+                  min={5}
+                  max={1440}
+                  value={values.autoLogoutMinutes}
+                  onChange={(e) =>
+                    update("autoLogoutMinutes", Number(e.target.value))
+                  }
+                />
+
+                <label>Audit Log Retention (days)</label>
+
+                <input
+                  type="number"
+                  required
+                  min={1}
+                  max={3650}
+                  value={values.auditRetentionDays}
+                  onChange={(e) =>
+                    update("auditRetentionDays", Number(e.target.value))
+                  }
+                />
+              </div>
+
+              <div className="settings-section">
+                <h3>Localization</h3>
+
+                <label>Time Zone</label>
+
+                <select
+                  value={values.timeZone}
+                  onChange={(e) => update("timeZone", e.target.value)}
+                >
+                  <option value="Asia/Kolkata">India Standard Time</option>
+
+                  <option value="UTC">UTC</option>
+
+                  <option value="Europe/London">London</option>
+
+                  <option value="America/New_York">New York</option>
+                </select>
+
+                <label>Language</label>
+
+                <select
+                  value={values.language}
+                  onChange={(e) => update("language", e.target.value)}
+                >
+                  <option>English</option>
+                  <option>Kannada</option>
+                  <option>Hindi</option>
+                </select>
+
+                <label>Currency</label>
+
+                <select
+                  value={values.currency}
+                  onChange={(e) => update("currency", e.target.value)}
+                >
+                  <option value="INR">INR</option>
+
+                  <option value="USD">USD</option>
+
+                  <option value="EUR">EUR</option>
+
+                  <option value="GBP">GBP</option>
+                </select>
+              </div>
+            </>
+          )}
+        </SettingsEditor>
+      )}
+    </section>
   );
 }

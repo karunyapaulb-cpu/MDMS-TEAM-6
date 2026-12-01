@@ -1,7 +1,5 @@
 import API from "../../../services/http";
 
-import { DEMO_ZONE_ID } from "../../../services/demoConfig";
-
 import {
   getConsumption,
   getMeters,
@@ -12,46 +10,48 @@ import {
 
 import type { ZoneDashboardData } from "../../../shared/types/models";
 
-export const getZoneDashboard = () =>
+export const getZoneDashboard = (zoneId: number) =>
   API.get<ZoneDashboardData>("/analytics/zone-dashboard", {
-    params: { zoneId: DEMO_ZONE_ID },
+    params: { zoneId },
   });
 
 export const getZoneConsumption = (
   range: string,
+  zoneId: number,
   meterId?: number,
   endDate?: string,
 ) =>
   getConsumption({
-    zoneId: DEMO_ZONE_ID,
+    zoneId,
     range,
     meterId,
     endDate,
   });
 
-export const getZoneMeters = () =>
+export const getZoneMeters = (zoneId: number) =>
   getMeters({
-    zoneId: DEMO_ZONE_ID,
+    zoneId,
     pageSize: 100,
   });
 
-export const getZoneCustomers = (search: string) =>
+export const getZoneCustomers = (zoneId: number, search: string) =>
   getUsers({
-    zoneId: DEMO_ZONE_ID,
+    zoneId,
     role: "Consumer",
     search,
   });
 
-export const getZoneSettings = () => getSettings(DEMO_ZONE_ID);
+export const getZoneSettings = (zoneId: number) => getSettings(zoneId);
 
 export const getZoneReadings = (
+  zoneId: number,
   from: string,
   to: string,
   page: number,
   meterId?: number,
 ) =>
   getReadings({
-    zoneId: DEMO_ZONE_ID,
+    zoneId,
     from,
     to,
     page,

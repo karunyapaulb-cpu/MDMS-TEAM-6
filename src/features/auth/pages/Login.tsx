@@ -1,6 +1,11 @@
 import { useState } from "react";
+
+import { Link, useNavigate, useLocation } from "react-router-dom";
+
 import { useForm } from "react-hook-form";
-import { Link } from "react-router-dom";
+import axios from "axios";
+
+import useAuth from "../hooks/useAuth";
 
 interface LoginForm {
   email: string;
@@ -9,76 +14,118 @@ interface LoginForm {
 }
 
 export default function Login() {
-  const [show, setShow] = useState(false);
-  const [message, setMessage] = useState("");
+  const { login } = useAuth();
+
+  const navigate = useNavigate();
+  const location = useLocation();
+
+  const [showPassword, setShowPassword] = useState(false);
+
+  const [error, setError] = useState("");
 
   const {
     register,
     handleSubmit,
-    formState: { errors },
-  } = useForm<LoginForm>();
+    formState: { errors, isSubmitting },
+  } = useForm<LoginForm>({
+    defaultValues: {
+      email: "",
+      password: "",
+      remember: false,
+    },
+  });
+
+  async function onSubmit(data: LoginForm) {
+    setError("");
+
+    try {
+      const user = await login(data.email, data.password, data.remember);
+
+      const dashboard =
+        user.role === "Enterprise"
+          ? "/enterprise/dashboard"
+          : user.role === "ZoneAdmin"
+            ? "/zone/dashboard"
+            : "/user/dashboard";
+
+      const prefix =
+        user.role === "Enterprise"
+          ? "/enterprise/"
+          : user.role === "ZoneAdmin"
+            ? "/zone/"
+            : "/user/";
+
+      const from = location.state?.from?.pathname;
+
+      navigate(
+        typeof from === "string" && from.startsWith(prefix) ? from : dashboard,
+        { replace: true },
+      );
+    } catch (err) {
+      setError(
+        axios.isAxiosError(err)
+          ? err.response?.data?.message || "Unable to login."
+          : "Unable to login.",
+      );
+    }
+  }
 
   return (
     <div className="auth-page">
-      <form
-        className="auth-card"
-        onSubmit={handleSubmit(() => {
-          setMessage("Validation successful. Select a demo role below.");
-        })}
-      >
+      <div className="auth-card">
         <h1>MDMS</h1>
-        <h2>Welcome back</h2>
 
-        <label>Email</label>
-        <input
-          type="email"
-          {...register("email", {
-            required: "Email is required",
-            pattern: {
-              value: /^[^\s@]+@[^\s@]+\.[^\s@]+$/,
-              message: "Enter a valid email",
-            },
-          })}
-        />
-        <small className="error">{errors.email?.message}</small>
+        <p>Meter Data Management System</p>
 
-        <label>Password</label>
-        <input
-          type={show ? "text" : "password"}
-          {...register("password", {
-            required: "Password is required",
-            minLength: {
-              value: 8,
-              message: "Minimum 8 characters",
-            },
-          })}
-        />
+        <h2>Login</h2>
 
-        <small className="error">{errors.password?.message}</small>
+        <form onSubmit={handleSubmit(onSubmit)}>
+          <label>Email</label>
 
-        <button type="button" onClick={() => setShow(!show)}>
-          {show ? "Hide password" : "Show password"}
-        </button>
+          <input
+            type="email"
+            {...register("email", {
+              required: "Email is required",
+              pattern: {
+                value: /^[^\s@]+@[^\s@]+\.[^\s@]+$/,
+                message: "Enter a valid email",
+              },
+            })}
+          />
 
-        <label>
-          <input type="checkbox" {...register("remember")} />
-          Remember me
-        </label>
+          {errors.email && <p className="error">{errors.email.message}</p>}
 
-        <Link to="/forgot-password">Forgot password?</Link>
+          <label>Password</label>
 
-        <button type="submit">Login</button>
+          <input
+            type={showPassword ? "text" : "password"}
+            {...register("password", {
+              required: "Password is required",
+            })}
+          />
 
-        {message && <p>{message}</p>}
+          <button type="button" onClick={() => setShowPassword(!showPassword)}>
+            {showPassword ? "Hide" : "Show"}
+          </button>
 
-        <hr />
+          {errors.password && (
+            <p className="error">{errors.password.message}</p>
+          )}
 
-        <p>Phase 1 – Demo role switcher</p>
+          <label>
+            <input type="checkbox" {...register("remember")} />
+            Remember me
+          </label>
 
-        <Link to="/user/dashboard">End-user</Link>
-        <Link to="/zone/dashboard">Zone admin</Link>
-        <Link to="/enterprise/dashboard">Enterprise</Link>
-      </form>
+          <Link to="/forgot-password">Forgot password?</Link>
+
+          {error && <p className="error">{error}</p>}
+
+          <button type="submit" disabled={isSubmitting}>
+            {isSubmitting ? "Signing in..." : "Login"}
+          </button>
+        </form>
+      </div>
     </div>
   );
 }
