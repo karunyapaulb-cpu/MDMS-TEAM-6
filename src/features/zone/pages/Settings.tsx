@@ -1,108 +1,134 @@
-import { useCallback, useState } from "react";
+import { useCallback } from "react";
 
 import PageHeader from "../../../shared/components/PageHeader";
-import Input from "../../../shared/components/Input";
-import Toggle from "../../../shared/components/Toggle";
-import Toast from "../../../shared/components/Toast";
-import Skeleton from "../../../shared/components/Skeleton";
+
+import SettingsEditor from "../../../shared/components/SettingsEditor";
+
+import Loader from "../../../shared/components/Loader";
 
 import useApi from "../../../shared/hooks/useApi";
 
-import type { Setting } from "../../../shared/types/models";
-
-import { getZoneSettings } from "../services/zoneService";
-
-function SettingsForm({ settings }: { settings: Setting }) {
-  const [email, setEmail] = useState(settings.emailEnabled);
-  const [sms, setSms] = useState(settings.smsEnabled);
-  const [message, setMessage] = useState("");
-
-  const [high, setHigh] = useState(settings.highConsumption);
-  const [low, setLow] = useState(settings.lowConsumption);
-  const [error, setError] = useState("");
-
-  return (
-    <form
-      className="settings-panel form-stack"
-      onSubmit={(e) => {
-        e.preventDefault();
-
-        if (low >= high) {
-          setError("Low consumption must be below high consumption.");
-          return;
-        }
-
-        setError("");
-        setMessage("Settings validated. No data saved.");
-      }}
-    >
-      <h3>Alert thresholds</h3>
-
-      <Input
-        label="High consumption (kWh)"
-        type="number"
-        min={1}
-        value={high}
-        onChange={(e) => setHigh(Number(e.target.value))}
-        required
-      />
-
-      <Input
-        label="Low consumption (kWh)"
-        type="number"
-        min={0}
-        value={low}
-        onChange={(e) => setLow(Number(e.target.value))}
-        error={error}
-        required
-      />
-
-      <Input
-        label="Abnormal reading frequency"
-        type="number"
-        min={1}
-        defaultValue={settings.abnormalFrequency}
-        required
-      />
-
-      <Input
-        label="Inactive meter duration (hours)"
-        type="number"
-        min={1}
-        defaultValue={settings.inactiveDuration}
-        required
-      />
-
-      <h3>Notification channels</h3>
-
-      <Toggle label="Email alerts" checked={email} onChange={setEmail} />
-
-      <Toggle label="SMS alerts" checked={sms} onChange={setSms} />
-
-      <button>Save settings</button>
-
-      <Toast message={message} onClose={() => setMessage("")} />
-    </form>
-  );
-}
+import {
+  getZoneSettings,
+  saveZoneSettings,
+} from "../../../services/mdmsService";
 
 export default function Settings() {
-  const { data, loading, error } = useApi(
-    useCallback(() => getZoneSettings(), []),
-  );
-
-  if (loading) return <Skeleton />;
-  if (error) return <p>{error}</p>;
-  if (!data) return null;
+  const settings = useApi(useCallback(() => getZoneSettings(), []));
 
   return (
-    <>
+    <section>
       <PageHeader
-        title="Zone settings"
-        subtitle="Configure zone thresholds and notifications"
+        title="Zone Settings"
+        subtitle="Manage monitoring thresholds and zone preferences"
       />
 
-      <SettingsForm settings={data} />
-    </>
+      {settings.error && <p role="alert">{settings.error}</p>}
+
+      {!settings.data ? (
+        settings.loading ? (
+          <Loader />
+        ) : null
+      ) : (
+        <SettingsEditor initialValues={settings.data} save={saveZoneSettings}>
+          {(values, update) => (
+            <>
+              <div className="settings-section">
+                <h3>Consumption Thresholds</h3>
+
+                <label>High Consumption Threshold (kWh)</label>
+
+                <input
+                  type="number"
+                  required
+                  min={0}
+                  step="any"
+                  value={values.highConsumption}
+                  onChange={(e) =>
+                    update("highConsumption", Number(e.target.value))
+                  }
+                />
+
+                <label>Low Consumption Threshold (kWh)</label>
+
+                <input
+                  type="number"
+                  required
+                  min={0}
+                  step="any"
+                  value={values.lowConsumption}
+                  onChange={(e) =>
+                    update("lowConsumption", Number(e.target.value))
+                  }
+                />
+
+                <label>Abnormal Reading Frequency</label>
+
+                <input
+                  type="number"
+                  required
+                  min={1}
+                  value={values.abnormalFrequency}
+                  onChange={(e) =>
+                    update("abnormalFrequency", Number(e.target.value))
+                  }
+                />
+
+                <label>Inactive Duration (hours)</label>
+
+                <input
+                  type="number"
+                  required
+                  min={1}
+                  value={values.inactiveDuration}
+                  onChange={(e) =>
+                    update("inactiveDuration", Number(e.target.value))
+                  }
+                />
+              </div>
+
+              <div className="settings-section">
+                <h3>Notification Settings</h3>
+
+                <label className="setting-toggle">
+                  Email Notifications
+                  <input
+                    type="checkbox"
+                    checked={values.emailEnabled}
+                    onChange={(e) => update("emailEnabled", e.target.checked)}
+                  />
+                </label>
+
+                <label className="setting-toggle">
+                  SMS Notifications
+                  <input
+                    type="checkbox"
+                    checked={values.smsEnabled}
+                    onChange={(e) => update("smsEnabled", e.target.checked)}
+                  />
+                </label>
+              </div>
+
+              <div className="settings-section">
+                <h3>Data Management</h3>
+
+                <label>Data Retention Period (days)</label>
+
+                <input
+                  type="number"
+                  required
+                  min={1}
+                  max={3650}
+                  value={values.retentionDays}
+                  onChange={(e) =>
+                    update("retentionDays", Number(e.target.value))
+                  }
+                />
+              </div>
+            </>
+          )}
+        </SettingsEditor>
+      )}
+    </section>
   );
 }

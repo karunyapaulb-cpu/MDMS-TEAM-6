@@ -7,7 +7,7 @@ import ChartCard from "../../../shared/components/ChartCard";
 import UsageChart from "../../../shared/components/UsageChart";
 import TimeRangeToggle from "../../../shared/components/TimeRangeToggle";
 import Skeleton from "../../../shared/components/Skeleton";
-
+import useAuth from "../../auth/hooks/useAuth";
 import type { TimeRange } from "../../../shared/components/TimeRangeToggle";
 
 import useApi from "../../../shared/hooks/useApi";
@@ -15,11 +15,17 @@ import useApi from "../../../shared/hooks/useApi";
 import { getZoneDashboard, getZoneConsumption } from "../services/zoneService";
 
 export default function Dashboard() {
+  const { user } = useAuth();
+
+  const zoneId = user!.zoneId!;
+
   const [range, setRange] = useState<TimeRange>("Week");
 
-  const summary = useApi(useCallback(()=>getZoneDashboard(), []));
+  const summary = useApi(useCallback(() => getZoneDashboard(zoneId), [zoneId]));
 
-  const chart = useApi(useCallback(() => getZoneConsumption(range), [range]));
+  const chart = useApi(
+    useCallback(() => getZoneConsumption(range, zoneId), [range, zoneId]),
+  );
 
   if (summary.loading) return <Skeleton />;
   if (summary.error) return <p>{summary.error}</p>;

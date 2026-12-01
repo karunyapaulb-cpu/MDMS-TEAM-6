@@ -1,12 +1,16 @@
 using Microsoft.AspNetCore.Mvc;
 using Microsoft.EntityFrameworkCore;
 using MDMS.API.Data;
-
+using Microsoft.AspNetCore.Authorization;
+using MDMS.API.Services;
 namespace MDMS.API.Controllers;
 
+[Authorize]
 [ApiController]
 [Route("api/readings")]
-public class ReadingsController(MdmsDbContext db)
+public class ReadingsController(
+    MdmsDbContext db,
+    CurrentUserService current)
     : ControllerBase
 {
     [HttpGet]
@@ -19,6 +23,21 @@ public class ReadingsController(MdmsDbContext db)
         int page = 1,
         int pageSize = 10)
     {
+        if (current.IsZoneAdmin)
+        {
+            zoneId = current.ZoneId;
+
+            if (zoneId == null)
+                return Forbid();
+        }
+        else if (current.IsConsumer)
+        {
+            userId = current.UserId;
+        }
+        else if (!current.IsEnterprise)
+        {
+            return Forbid();
+        }
         page = Math.Max(1, page);
         pageSize = Math.Clamp(pageSize, 1, 100);
 

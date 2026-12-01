@@ -22,6 +22,9 @@ public class MdmsDbContext : DbContext
     public DbSet<AuditLog> AuditLogs => Set<AuditLog>();
     public DbSet<Setting> Settings => Set<Setting>();
 
+    public DbSet<PasswordResetToken> PasswordResetTokens
+    => Set<PasswordResetToken>();
+
     protected override void OnModelCreating(ModelBuilder model)
     {
         model.Entity<User>()
@@ -69,5 +72,19 @@ public class MdmsDbContext : DbContext
         model.Entity<BillDay>()
             .Property(x => x.Cost)
             .HasPrecision(18, 2);
-    }
+        
+        model.Entity<PasswordResetToken>()
+        .Property(t => t.TokenHash)
+        .HasMaxLength(64)
+        .IsRequired();
+
+        model.Entity<PasswordResetToken>()
+            .HasIndex(t => t.TokenHash)
+            .IsUnique();
+
+        model.Entity<PasswordResetToken>()
+            .HasOne<User>()
+            .WithMany()
+            .HasForeignKey(t => t.UserId);
+            }
 }

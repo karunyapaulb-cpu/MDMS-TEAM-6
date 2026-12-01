@@ -43,6 +43,7 @@ export default function DataTable<T>({
 }: Props<T>) {
   const [sort, setSort] = useState(-1);
   const [ascending, setAscending] = useState(true);
+
   const [selected, setSelected] = useState<(string | number)[]>([]);
 
   const sortedRows = [...rows];
@@ -64,10 +65,10 @@ export default function DataTable<T>({
     });
   }
 
-  if (loading) return <Loader />;
-
   return (
     <div className="table-card">
+      {/* Search input always remains mounted */}
+
       {onSearch && (
         <input
           placeholder="Search..."
@@ -76,7 +77,11 @@ export default function DataTable<T>({
         />
       )}
 
-      {rows.length === 0 ? (
+      {/* Loading applies only to table content */}
+
+      {loading && rows.length === 0 ? (
+        <Loader />
+      ) : rows.length === 0 ? (
         <EmptyState />
       ) : (
         <div className="table-scroll">
@@ -150,11 +155,13 @@ export default function DataTable<T>({
         </div>
       )}
 
+      {/* Pagination */}
+
       {onPageChange && (
         <div className="pagination">
           <button
             type="button"
-            disabled={page <= 1}
+            disabled={loading || page <= 1}
             onClick={() => onPageChange(page - 1)}
           >
             Previous
@@ -167,7 +174,7 @@ export default function DataTable<T>({
 
           <button
             type="button"
-            disabled={page * pageSize >= (total ?? rows.length)}
+            disabled={loading || page * pageSize >= (total ?? rows.length)}
             onClick={() => onPageChange(page + 1)}
           >
             Next

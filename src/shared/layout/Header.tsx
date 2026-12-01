@@ -1,8 +1,18 @@
 import { useEffect, useState } from "react";
-import { Link } from "react-router-dom";
+import { Link, useNavigate } from "react-router-dom";
 import { Bell, Menu, Moon, Sun } from "lucide-react";
 
-export default function Header({ onMenuClick }: { onMenuClick: () => void }) {
+import useAuth from "../../features/auth/hooks/useAuth";
+
+export default function Header({
+  onMenuClick,
+}: {
+  onMenuClick: () => void;
+}) {
+  const { user, logout } = useAuth();
+
+  const navigate = useNavigate();
+
   const [theme, setTheme] = useState(
     localStorage.getItem("mdms-theme") || "light",
   );
@@ -12,9 +22,17 @@ export default function Header({ onMenuClick }: { onMenuClick: () => void }) {
     localStorage.setItem("mdms-theme", theme);
   }, [theme]);
 
+  function handleLogout() {
+    logout();
+    navigate("/login", { replace: true });
+  }
+
   return (
     <header className="header">
-      <button onClick={onMenuClick} aria-label="Toggle menu">
+      <button
+        onClick={onMenuClick}
+        aria-label="Toggle menu"
+      >
         <Menu />
       </button>
 
@@ -27,7 +45,9 @@ export default function Header({ onMenuClick }: { onMenuClick: () => void }) {
 
         <button
           aria-label="Switch theme"
-          onClick={() => setTheme(theme === "light" ? "dark" : "light")}
+          onClick={() =>
+            setTheme(theme === "light" ? "dark" : "light")
+          }
         >
           {theme === "light" ? <Moon /> : <Sun />}
         </button>
@@ -39,10 +59,23 @@ export default function Header({ onMenuClick }: { onMenuClick: () => void }) {
         </select>
 
         <details>
-          <summary>Profile</summary>
+          <summary>{user?.name || "Profile"}</summary>
+
           <div className="profile-menu">
-            <Link to="/profile">Profile & Settings</Link>
-            <Link to="/login">Logout</Link>
+            <strong>{user?.name}</strong>
+
+            <small>{user?.email}</small>
+
+            <Link to="/profile">
+              Profile & Settings
+            </Link>
+
+            <button
+              type="button"
+              onClick={handleLogout}
+            >
+              Logout
+            </button>
           </div>
         </details>
       </div>

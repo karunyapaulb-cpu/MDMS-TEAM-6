@@ -1,24 +1,25 @@
-import { useSearchParams } from "react-router-dom";
-
 import PageHeader from "../../../shared/components/PageHeader";
 import MeterTable from "../../../shared/components/MeterTable";
 
-import { DEMO_ZONE_ID } from "../../../services/demoConfig";
+import useAuth from "../../auth/hooks/useAuth";
 
 export default function Meters() {
-  const [params] = useSearchParams();
+  const { user } = useAuth();
+
+  if (!user?.zoneId) {
+    return <p>No zone assigned.</p>;
+  }
 
   return (
     <>
       <PageHeader
-        title="Meter management"
-        subtitle="Manage meters belonging to your zone"
+        title="Meter Management"
+        subtitle="Manage meters in your zone"
       />
 
       <MeterTable
-        zoneId={DEMO_ZONE_ID}
+        zoneId={user.zoneId}
         allowAdd
-        initialAdd={params.get("add") === "true"}
       />
     </>
   );

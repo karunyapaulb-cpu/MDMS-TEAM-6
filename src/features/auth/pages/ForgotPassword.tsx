@@ -1,56 +1,93 @@
 import { useState } from "react";
 import { Link } from "react-router-dom";
 
+import { forgotPassword } from
+  "../services/authService";
+
 export default function ForgotPassword() {
-  const [sent, setSent] = useState(false);
   const [email, setEmail] = useState("");
-  const [message, setMessage] = useState("");
+  const [sent, setSent] = useState(false);
+  const [loading, setLoading] = useState(false);
+  const [error, setError] = useState("");
+
+  async function sendEmail() {
+    setLoading(true);
+    setError("");
+
+    try {
+      await forgotPassword(email);
+      setSent(true);
+    } catch {
+      setError("Unable to submit request.");
+    } finally {
+      setLoading(false);
+    }
+  }
 
   return (
     <div className="auth-page">
-      <form
-        className="auth-card"
-        onSubmit={(e) => {
-          e.preventDefault();
-          setSent(true);
-        }}
-      >
-        {!sent ? (
+      <div className="auth-card">
+        {sent ? (
           <>
-            <h2>Forgot password</h2>
+            <h2>Check your email</h2>
 
-            <label>Email address</label>
+            <p>
+              If an account exists for {email},
+              a password reset link has been sent.
+            </p>
 
-            <input
-              type="email"
-              required
-              value={email}
-              onChange={(e) => setEmail(e.target.value)}
-            />
-
-            <button>Send reset link</button>
+            <button
+              disabled={loading}
+              onClick={sendEmail}
+            >
+              {loading
+                ? "Sending..."
+                : "Resend email"}
+            </button>
           </>
         ) : (
           <>
-            <h2>Check your email</h2>
-            <p>Reset link requested for {email}.</p>
-            <small>Demo only. No email has been sent.</small>
+            <h2>Forgot Password</h2>
 
-            <button
-              type="button"
-              onClick={() => setMessage("Demo link requested again")}
+            <p>
+              Enter your registered email address.
+            </p>
+
+            <form
+              onSubmit={(e) => {
+                e.preventDefault();
+                void sendEmail();
+              }}
             >
-              Resend
-            </button>
+              <label>Email</label>
 
-            <p>{message}</p>
+              <input
+                type="email"
+                value={email}
+                onChange={(e) =>
+                  setEmail(e.target.value)
+                }
+                required
+              />
 
-            <Link to="/reset-password/demo-token">Open demo reset link</Link>
+              <button
+                type="submit"
+                disabled={loading}
+              >
+                {loading
+                  ? "Sending..."
+                  : "Send reset link"}
+              </button>
+            </form>
           </>
         )}
 
-        <Link to="/login">Back to Login</Link>
-      </form>
+        {error && (
+          <p className="error">{error}</p>
+        )}
+
+        <Link to="/login">Back to login</Link>
+      </div>
     </div>
   );
 }

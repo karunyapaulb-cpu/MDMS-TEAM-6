@@ -6,7 +6,11 @@ export interface Zone {
   description: string;
   admin: string;
   status: string;
-  totalMeters?: number;
+  latitude: number;
+  longitude: number;
+  totalMeters: number;
+  activeMeters?: number;
+  totalUsers?: number;
 }
 
 export interface User {

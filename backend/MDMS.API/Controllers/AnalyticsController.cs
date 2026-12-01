@@ -1,16 +1,25 @@
 using Microsoft.AspNetCore.Mvc;
 using Microsoft.EntityFrameworkCore;
 using MDMS.API.Data;
+using Microsoft.AspNetCore.Authorization;
+using MDMS.API.Services;
 
 namespace MDMS.API.Controllers;
 
+[Authorize]
 [ApiController]
 [Route("api/analytics")]
-public class AnalyticsController(MdmsDbContext db)
+public class AnalyticsController(
+    MdmsDbContext db,
+    CurrentUserService currentUser)
     : ControllerBase
 {
     private static readonly DateTime DemoDate =
         new(2026, 11, 24);
+
+    // ==========================================
+    // CONSUMPTION - ALL AUTHENTICATED ROLES
+    // ==========================================
 
     [HttpGet("consumption")]
     public async Task<IActionResult> GetConsumption(
@@ -20,6 +29,24 @@ public class AnalyticsController(MdmsDbContext db)
         int? meterId = null,
         DateTime? endDate = null)
     {
+        // Role-based ownership restrictions
+
+        if (currentUser.IsZoneAdmin)
+        {
+            zoneId = currentUser.ZoneId;
+
+            if (zoneId == null)
+                return Forbid();
+        }
+        else if (currentUser.IsConsumer)
+        {
+            userId = currentUser.UserId;
+        }
+        else if (!currentUser.IsEnterprise)
+        {
+            return Forbid();
+        }
+
         var end = (endDate ?? DemoDate.AddDays(-1)).Date
             .AddDays(1);
 
@@ -161,9 +188,18 @@ public class AnalyticsController(MdmsDbContext db)
         return Ok(result);
     }
 
+    // ==========================================
+    // USER DASHBOARD - CONSUMER ONLY
+    // ==========================================
+
+    [Authorize(Roles = "Consumer")]
     [HttpGet("user-dashboard")]
     public async Task<IActionResult> UserDashboard(int userId)
     {
+        // Use authenticated user's ID
+
+        userId = currentUser.UserId;
+
         var user = await db.Users.FindAsync(userId);
 
         if (user == null)
@@ -187,7 +223,9 @@ public class AnalyticsController(MdmsDbContext db)
             .Where(x => x.UserId == userId)
             .ToListAsync();
 
-        var meterIds = meters.Select(x => x.Id).ToList();
+        var meterIds = meters
+            .Select(x => x.Id)
+            .ToList();
 
         var start = new DateTime(
             DemoDate.Year, DemoDate.Month, 1);
@@ -219,15 +257,29 @@ public class AnalyticsController(MdmsDbContext db)
         });
     }
 
+    // ==========================================
+    // ZONE DASHBOARD - ZONE ADMIN ONLY
+    // ==========================================
+
+    [Authorize(Roles = "ZoneAdmin")]
     [HttpGet("zone-dashboard")]
-    public async Task<IActionResult> ZoneDashboard(int zoneId)
+    public async Task<IActionResult> GetZoneDashboard(
+        int zoneId)
     {
+        // Use authenticated admin's assigned zone
+
+        if (currentUser.ZoneId == null)
+            return Forbid();
+
+        zoneId = currentUser.ZoneId.Value;
+
         var zone = await db.Zones.FindAsync(zoneId);
 
         if (zone == null)
             return NotFound();
 
-        var meters = db.Meters.Where(x => x.ZoneId == zoneId);
+        var meters = db.Meters
+            .Where(x => x.ZoneId == zoneId);
 
         var activeMeters = await meters
             .CountAsync(x => x.Status == "Active");
@@ -237,7 +289,8 @@ public class AnalyticsController(MdmsDbContext db)
                  x.Status == "Pending");
 
         var meterIds = await meters
-            .Select(x => x.Id).ToListAsync();
+            .Select(x => x.Id)
+            .ToListAsync();
 
         var readings = db.Readings.Where(
             x => meterIds.Contains(x.MeterId));
@@ -263,21 +316,30 @@ public class AnalyticsController(MdmsDbContext db)
             averageUsage = Math.Round(
                 current / Math.Max(1, meterIds.Count), 2),
             usageChange = previous == 0 ? 0 :
-                Math.Round((current - previous) / previous * 100, 2),
+                Math.Round(
+                    (current - previous) / previous * 100, 2),
             pendingAlerts
         });
     }
 
+    // ==========================================
+    // ENTERPRISE DASHBOARD - ENTERPRISE ONLY
+    // ==========================================
+
+    [Authorize(Roles = "Enterprise")]
     [HttpGet("enterprise-dashboard")]
     public async Task<IActionResult> EnterpriseDashboard()
     {
         return Ok(new
         {
             totalZones = await db.Zones.CountAsync(),
+
             totalMeters = await db.Meters.CountAsync(),
+
             criticalAlerts = await db.Alerts.CountAsync(
                 x => x.Severity == "Critical"
                   && x.Status == "Pending"),
+
             recentAlerts = await db.Alerts
                 .Where(x => x.Severity == "Critical")
                 .OrderByDescending(x => x.Timestamp)
@@ -286,6 +348,11 @@ public class AnalyticsController(MdmsDbContext db)
         });
     }
 
+    // ==========================================
+    // ZONE COMPARISON - ENTERPRISE ONLY
+    // ==========================================
+
+    [Authorize(Roles = "Enterprise")]
     [HttpGet("zone-comparison")]
     public async Task<IActionResult> ZoneComparison(
         string period = "Month")
@@ -298,6 +365,7 @@ public class AnalyticsController(MdmsDbContext db)
         };
 
         var zones = await db.Zones.ToListAsync();
+
         var result = new List<object>();
 
         foreach (var zone in zones)
