@@ -1224,3 +1224,109 @@ td {
   opacity: 0.7;
   cursor: not-allowed;
 }
+/* Bill printing */
+
+@media print {
+  .sidebar,
+  .app-header,
+  .no-print {
+    display: none !important;
+  }
+
+  main {
+    margin: 0 !important;
+    padding: 0 !important;
+    width: 100% !important;
+    max-width: 100% !important;
+  }
+
+  body {
+    background: white !important;
+    color: black !important;
+  }
+
+  .bill-details {
+    width: 100% !important;
+    color: black !important;
+    background: white !important;
+  }
+
+  .bill-details .stats-grid {
+    margin-bottom: 20px;
+  }
+
+  .bill-details .table-scroll {
+    overflow: visible !important;
+    max-height: none !important;
+  }
+
+  .bill-details table {
+    width: 100%;
+    border-collapse: collapse;
+  }
+
+  .bill-details th,
+  .bill-details td {
+    color: black !important;
+    background: white !important;
+    border: 1px solid #ccc;
+    padding: 8px;
+  }
+
+  .bill-details thead {
+    display: table-header-group;
+  }
+
+  .bill-details tr {
+    break-inside: avoid;
+  }
+
+  @page {
+    size: A4;
+    margin: 15mm;
+  }
+}
+.notification-bell {
+  position: relative;
+}
+
+.notification-count {
+  position: absolute;
+  top: -5px;
+  right: -5px;
+  background: #dc2626;
+  color: white;
+  border-radius: 20px;
+  padding: 2px 6px;
+  font-size: 11px;
+}
+
+.notification-dropdown {
+  position: absolute;
+  right: 0;
+  top: 45px;
+  width: min(340px, 85vw);
+  max-height: 420px;
+  overflow-y: auto;
+  background: var(--surface, white);
+  color: var(--text, #111);
+  border: 1px solid var(--border, #ddd);
+  border-radius: 10px;
+  padding: 15px;
+  box-shadow: 0 6px 24px #0002;
+  z-index: 1000;
+}
+
+.notification-item {
+  padding: 12px 0;
+  border-bottom: 1px solid var(--border, #ddd);
+}
+
+.notification-item.unread {
+  border-left: 3px solid #2563eb;
+  padding-left: 10px;
+}
+
+.notification-item p {
+  margin: 5px 0;
+}

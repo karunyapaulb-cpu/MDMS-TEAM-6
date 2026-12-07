@@ -29,3 +29,6 @@ dist-ssr
 *.user
 .env.local
 appsettings.Local.json
+.env
+.env.local
+.env.*.local

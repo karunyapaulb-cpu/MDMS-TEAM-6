@@ -2,20 +2,23 @@ import { useCallback, useState } from "react";
 
 import Modal from "./Modal";
 import StatusBadge from "./StatusBadge";
+import DataTable from "./DataTable";
+
+import type { Column } from "./DataTable";
 
 import useApi from "../hooks/useApi";
+import useTableParams from "../hooks/useTableParams";
 import apiError from "../utils/apiError";
 
+import { getPagedUsers } from "../../services/tableService";
+
 import {
-  getUsers,
   createCustomer,
   updateUser,
   updateUserStatus,
 } from "../../services/mdmsService";
 
-import type {
-  CustomerRequest,
-} from "../../services/mdmsService";
+import type { CustomerRequest } from "../../services/mdmsService";
 
 import type { User } from "../types/models";
 
@@ -30,41 +33,69 @@ const emptyForm: CustomerRequest = {
   phone: "",
 };
 
-export default function CustomerTable({
-  zoneId,
-  enterprise = false,
-}: Props) {
-  const [search, setSearch] = useState("");
+const pageSize = 10;
+
+export default function CustomerTable({ zoneId, enterprise = false }: Props) {
+  // Server-side table parameters
+
+  const {
+    search,
+    status,
+    page,
+    sortBy,
+    sortDirection,
+    setSearch,
+    setStatus,
+    setPage,
+    setSort,
+  } = useTableParams();
+
+  // Form states
+
   const [open, setOpen] = useState(false);
 
-  const [editing, setEditing] =
-    useState<User | null>(null);
+  const [editing, setEditing] = useState<User | null>(null);
 
-  const [form, setForm] =
-    useState<CustomerRequest>(emptyForm);
+  const [form, setForm] = useState<CustomerRequest>(emptyForm);
 
   const [saving, setSaving] = useState(false);
+
   const [message, setMessage] = useState("");
+
   const [error, setError] = useState("");
+
+  // Fetch paginated users from backend
 
   const users = useApi(
     useCallback(
       () =>
-        getUsers({
+        getPagedUsers({
           zoneId,
           role: enterprise ? undefined : "Consumer",
           search,
+          status,
+          page,
+          pageSize,
+          sortBy,
+          sortDirection,
         }),
-      [zoneId, enterprise, search]
-    )
+      [zoneId, enterprise, search, status, page, sortBy, sortDirection],
+    ),
   );
+
+  const rows = users.data?.items ?? [];
+
+  // Open Add Customer form
 
   function openAdd() {
     setEditing(null);
-    setForm(emptyForm);
+    setForm({ ...emptyForm });
     setError("");
+    setMessage("");
     setOpen(true);
   }
+
+  // Open Edit User form
 
   function openEdit(user: User) {
     setEditing(user);
@@ -76,13 +107,16 @@ export default function CustomerTable({
     });
 
     setError("");
+    setMessage("");
     setOpen(true);
   }
 
-  async function save(
-    event: React.FormEvent<HTMLFormElement>
-  ) {
+  // Create or update customer
+
+  async function save(event: React.FormEvent<HTMLFormElement>) {
     event.preventDefault();
+
+    if (saving) return;
 
     setSaving(true);
     setError("");
@@ -94,13 +128,16 @@ export default function CustomerTable({
 
         setMessage("User updated successfully.");
       } else {
-        const response =
-          await createCustomer(form);
+        const response = await createCustomer(form);
 
-        setMessage(response.data.message);
+        setMessage(response.data.message ?? "Customer created successfully.");
+
+        setPage(1);
       }
 
       setOpen(false);
+      setEditing(null);
+
       users.refetch();
     } catch (err) {
       setError(apiError(err));
@@ -109,28 +146,31 @@ export default function CustomerTable({
     }
   }
 
+  // Activate or deactivate user
+
   async function changeStatus(user: User) {
-    const next =
-      user.status === "Active"
-        ? "Deactivated"
-        : "Active";
+    if (saving || users.loading) return;
+
+    const next = user.status === "Active" ? "Deactivated" : "Active";
 
     const confirmed = window.confirm(
       `Change ${user.name} to ${next}?` +
         (next === "Deactivated"
           ? " Associated meters will also be deactivated."
-          : "")
+          : " Associated deactivated meters must be activated separately."),
     );
 
     if (!confirmed) return;
 
     setSaving(true);
     setError("");
+    setMessage("");
 
     try {
       await updateUserStatus(user.id, next);
 
-      setMessage("User status updated.");
+      setMessage("User status updated successfully.");
+
       users.refetch();
     } catch (err) {
       setError(apiError(err));
@@ -139,88 +179,130 @@ export default function CustomerTable({
     }
   }
 
+  // DataTable column definitions
+
+  const columns: Column<User>[] = [
+    {
+      header: "Name",
+      sortKey: "name",
+      render: (user) => <strong className="customer-table-text" title={user.name}>{user.name}</strong>,
+    },
+
+    {
+      header: "Email",
+      sortKey: "email",
+      render: (user) => <span className="customer-table-text" title={user.email}>{user.email}</span>,
+    },
+
+    {
+      header: "Phone",
+      sortKey: "phone",
+      render: (user) => user.phone ?? "",
+    },
+
+    {
+      header: "Role",
+      sortKey: "role",
+      render: (user) => user.role,
+    },
+
+    {
+      header: "Status",
+      sortKey: "status",
+      render: (user) => <StatusBadge status={user.status} />,
+    },
+
+    {
+      header: "Actions",
+      render: (user) => (
+        <div className="table-actions">
+          {user.role !== "Enterprise" && (
+            <>
+              <button
+                type="button"
+                disabled={saving || users.loading}
+                onClick={() => openEdit(user)}
+              >
+                Edit
+              </button>
+
+              <button
+                type="button"
+                className={user.status === "Active" ? "customer-deactivate" : undefined}
+                disabled={saving || users.loading}
+                onClick={() => changeStatus(user)}
+              >
+                {user.status === "Active" ? "Deactivate" : "Activate"}
+              </button>
+            </>
+          )}
+        </div>
+      ),
+    },
+  ];
+
+  const statusFilter = (
+    <select
+      aria-label="User status"
+      value={status}
+      onChange={(event) => setStatus(event.target.value)}
+    >
+      <option value="">All statuses</option>
+      <option value="Active">Active</option>
+      <option value="Deactivated">Deactivated</option>
+    </select>
+  );
+
   return (
     <section>
-      <div className="toolbar">
-        <input
-          placeholder="Search users..."
-          value={search}
-          onChange={(event) =>
-            setSearch(event.target.value)
-          }
-        />
-
-        {!enterprise && (
-          <button onClick={openAdd}>
-            Add Customer
-          </button>
-        )}
-      </div>
+      {/* Success and error messages */}
 
       {message && <p role="status">{message}</p>}
-      {error && <p role="alert">{error}</p>}
-      {users.loading && <p>Loading...</p>}
-      {users.error && <p>{users.error}</p>}
 
-      <table>
-        <thead>
-          <tr>
-            <th>Name</th>
-            <th>Email</th>
-            <th>Phone</th>
-            <th>Role</th>
-            <th>Status</th>
-            <th>Actions</th>
-          </tr>
-        </thead>
+      {error && !open && <p role="alert">{error}</p>}
 
-        <tbody>
-          {(users.data ?? []).map((user) => (
-            <tr key={user.id}>
-              <td>{user.name}</td>
-              <td>{user.email}</td>
-              <td>{user.phone}</td>
-              <td>{user.role}</td>
+      {users.error && <p role="alert">{users.error}</p>}
 
-              <td>
-                <StatusBadge status={user.status} />
-              </td>
+      {/* Filters and Add Customer button */}
 
-              <td>
-                {user.role !== "Enterprise" && (
-                  <>
-                    <button
-                      disabled={saving}
-                      onClick={() => openEdit(user)}
-                    >
-                      Edit
-                    </button>
+      {!enterprise && (
+        <div className="toolbar">
+          {statusFilter}
+          <button type="button" disabled={saving} onClick={openAdd}>
+            Add Customer
+          </button>
+        </div>
+      )}
 
-                    <button
-                      disabled={saving}
-                      onClick={() =>
-                        changeStatus(user)
-                      }
-                    >
-                      {user.status === "Active"
-                        ? "Deactivate"
-                        : "Activate"}
-                    </button>
-                  </>
-                )}
-              </td>
-            </tr>
-          ))}
-        </tbody>
-      </table>
+      {/* Server-side DataTable */}
+
+      <DataTable
+        toolbar={enterprise ? statusFilter : undefined}
+        searchPlaceholder={enterprise ? "Search name, email or phone" : undefined}
+        rowCountLabel={enterprise ? "users" : undefined}
+        rows={rows}
+        columns={columns}
+        rowKey={(user) => user.id}
+        loading={users.loading}
+        total={users.data?.total ?? 0}
+        page={users.data?.page ?? page}
+        pageSize={pageSize}
+        onPageChange={setPage}
+        search={search}
+        onSearch={setSearch}
+        onSort={setSort}
+      />
+
+      {/* Add Customer / Edit User Modal */}
 
       <Modal
         open={open}
-        title={
-          editing ? "Edit User" : "Add Customer"
-        }
+        title={editing ? "Edit User" : "Add Customer"}
         onClose={() => {
-          if (!saving) setOpen(false);
+          if (!saving) {
+            setOpen(false);
+            setError("");
+          }
         }}
       >
         <form onSubmit={save}>
@@ -231,6 +313,7 @@ export default function CustomerTable({
           <input
             required
             maxLength={100}
+            disabled={saving}
             value={form.name}
             onChange={(event) =>
               setForm({
@@ -245,6 +328,8 @@ export default function CustomerTable({
           <input
             required
             type="email"
+            maxLength={254}
+            disabled={saving}
             value={form.email}
             onChange={(event) =>
               setForm({
@@ -260,6 +345,7 @@ export default function CustomerTable({
             required
             type="tel"
             maxLength={20}
+            disabled={saving}
             value={form.phone}
             onChange={(event) =>
               setForm({
@@ -270,16 +356,10 @@ export default function CustomerTable({
           />
 
           {!editing && (
-            <p>
-              Login credentials will be sent
-              to the customer's email.
-            </p>
+            <p>Login credentials will be sent to the customer's email.</p>
           )}
 
-          <button
-            type="submit"
-            disabled={saving}
-          >
+          <button type="submit" disabled={saving}>
             {saving ? "Saving..." : "Save"}
           </button>
         </form>

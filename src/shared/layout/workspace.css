@@ -1,0 +1,456 @@
+@media screen {
+  .workspace-shell {
+    background:
+      radial-gradient(ellipse at 72% 0%, color-mix(in srgb, #7253ee 12%, transparent), transparent 35%),
+      var(--background);
+  }
+
+  :root[data-theme="dark"] .workspace-shell {
+    --background: #0b1327;
+    --surface: #141e37;
+    --surface-muted: #101a31;
+    --surface-hover: #1d2b4b;
+    --border: #2d3a5b;
+    --border-strong: #435475;
+    --shadow: 0 12px 24px rgb(3 9 23 / 0.18);
+  }
+
+  .workspace-shell .page-content {
+    padding: 16px clamp(14px, 2vw, 26px) 20px;
+  }
+
+  .workspace-shell .header {
+    min-height: 50px;
+    gap: 10px;
+    padding: 7px clamp(14px, 2vw, 26px);
+    font-size: 0.82rem;
+  }
+
+  .workspace-shell .header-actions {
+    gap: 8px;
+  }
+
+  .workspace-shell .header button,
+  .workspace-shell .header select {
+    padding: 5px 8px;
+  }
+
+  .workspace-shell .sidebar {
+    width: clamp(180px, 17vw, 240px);
+    padding: 18px 11px;
+    background:
+      radial-gradient(ellipse at 0% 100%, #36276d, transparent 34%),
+      radial-gradient(ellipse at 100% 85%, #1f2d63, transparent 42%),
+      #0b152b;
+    border-color: #2a3d66;
+  }
+
+  .workspace-shell .sidebar h2::before {
+    display: none;
+  }
+
+  .workspace-brand-mark {
+    display: grid;
+    flex: 0 0 36px;
+    height: 36px;
+    place-items: center;
+    border-radius: 10px;
+    background: linear-gradient(145deg, #2563eb, #5348b7);
+    color: #fff;
+  }
+
+  .workspace-shell .sidebar h2 {
+    gap: 8px;
+    margin-inline: 4px;
+    line-height: 1.15;
+  }
+
+  .workspace-shell .sidebar h2 small {
+    display: block;
+    margin-top: 3px;
+    color: #adc4e8;
+    font-size: 0.61rem;
+    font-weight: 500;
+    letter-spacing: 0;
+  }
+
+  .workspace-shell .sidebar > p {
+    margin-top: 14px;
+    margin-bottom: 10px;
+    padding-bottom: 10px;
+  }
+
+  .workspace-shell .sidebar a {
+    display: flex;
+    align-items: center;
+    gap: 9px;
+    padding: 7px 10px;
+    font-size: 0.83rem;
+  }
+
+  .workspace-shell .sidebar a svg {
+    flex-shrink: 0;
+  }
+
+  .workspace-shell .sidebar a.active {
+    background: linear-gradient(115deg, #214ba4, #44348c);
+  }
+
+  .workspace-shell .sidebar a.active::before {
+    left: 0;
+    top: 6px;
+    bottom: 6px;
+    width: 2px;
+  }
+
+
+  .workspace-shell {
+    --workspace-blue: #2563eb;
+    --workspace-violet: #7451d6;
+    --workspace-panel: linear-gradient(145deg, color-mix(in srgb, var(--workspace-blue) 6%, var(--surface)), var(--surface) 65%);
+    --dashboard-chart-blue: #2480d8;
+    --dashboard-chart-violet: #7955e8;
+    color: var(--text);
+  }
+
+  :root[data-theme="dark"] .workspace-shell {
+    --workspace-blue: #5899ff;
+    --workspace-violet: #a385ff;
+    --dashboard-chart-blue: #4ab8ff;
+    --dashboard-chart-violet: #9567ff;
+  }
+
+  .workspace-shell .page-content {
+    min-width: 0;
+    font-size: 0.875rem;
+  }
+
+  .workspace-shell .page-header:has(> div > h1) {
+    position: relative;
+    gap: 10px;
+    margin-bottom: 16px;
+    padding: 5px 0 5px 16px;
+  }
+
+  .workspace-shell .page-header:has(> div > h1)::before {
+    content: "";
+    position: absolute;
+    inset: 7px auto 7px 0;
+    width: 5px;
+    border-radius: 5px;
+    background: linear-gradient(#38bdf8, #8057f2);
+  }
+
+  .workspace-shell .page-header h1,
+  .workspace-shell .welcome-banner h1 {
+    font-size: clamp(1.35rem, 2.2vw, 1.85rem);
+    overflow-wrap: anywhere;
+  }
+
+  .workspace-shell .page-header p {
+    margin-top: 3px;
+    font-size: 0.82rem;
+  }
+
+  .workspace-shell .sidebar > p {
+    text-transform: uppercase;
+    letter-spacing: 0.07em;
+  }
+
+  .workspace-shell .settings-panel,
+  .workspace-shell .settings-section,
+  .workspace-shell .table-card,
+  .workspace-shell .chart-card,
+  .workspace-shell .details-grid > div,
+  .workspace-shell .notification,
+  .workspace-shell .modal {
+    border-radius: 12px;
+    background: var(--workspace-panel);
+  }
+
+  .workspace-shell .settings-panel,
+  .workspace-shell .settings-section,
+  .workspace-shell .table-card,
+  .workspace-shell .chart-card,
+  .workspace-shell .details-grid > div,
+  .workspace-shell .notification {
+    padding: clamp(12px, 1.35vw, 18px);
+  }
+
+  .workspace-shell .chart-card {
+    margin-bottom: 14px;
+  }
+
+  .workspace-shell .chart-card .page-header {
+    gap: 8px;
+    margin-bottom: 10px;
+  }
+
+  .workspace-shell .chart-card h3 {
+    display: flex;
+    align-items: center;
+    gap: 8px;
+    font-size: 0.95rem;
+  }
+
+  .workspace-shell .chart-card h3 svg {
+    flex-shrink: 0;
+    color: var(--dashboard-chart-blue);
+  }
+
+  .workspace-panels {
+    display: grid;
+    grid-template-columns: minmax(0, 1.42fr) minmax(0, 1fr);
+    gap: 10px;
+    margin-bottom: 12px;
+  }
+
+  .workspace-panels--wide-table {
+    grid-template-columns: minmax(0, 0.85fr) minmax(0, 1.35fr);
+  }
+
+  .workspace-panels > * {
+    min-width: 0;
+  }
+
+  .workspace-shell .workspace-panels > .chart-card {
+    margin-bottom: 0;
+    padding: 11px 13px;
+  }
+
+  .workspace-shell .workspace-panels .chart-card > .page-header {
+    min-height: 34px;
+    margin-bottom: 7px;
+  }
+
+  .workspace-panels .chart-card .form-field {
+    display: flex;
+    align-items: center;
+    gap: 6px;
+    font-size: 0.75rem;
+  }
+
+  .workspace-shell .workspace-panels .chart-card select {
+    min-height: 28px;
+    padding: 3px 7px;
+    font-size: 0.76rem;
+  }
+
+  .workspace-shell .table-title {
+    margin: 0 0 8px;
+    font-size: 0.95rem;
+  }
+
+  .workspace-shell .table-toolbar > input {
+    width: min(100%, 300px);
+  }
+
+  @media (max-width: 1020px) {
+    .workspace-panels--wide-table {
+      grid-template-columns: minmax(0, 1fr);
+    }
+  }
+
+  @media (max-width: 860px) {
+    .workspace-panels {
+      grid-template-columns: minmax(0, 1fr);
+    }
+  }
+
+  .workspace-shell .filter-bar,
+  .workspace-shell .toolbar {
+    display: flex;
+    align-items: flex-end;
+    flex-wrap: wrap;
+    gap: 8px;
+    margin: 0 0 12px;
+  }
+
+  .workspace-shell .filter-bar > *,
+  .workspace-shell .toolbar > * {
+    min-width: 0;
+    max-width: 100%;
+  }
+
+  .workspace-shell .page-content :where(button, input, select, textarea) {
+    border-radius: 8px;
+  }
+
+  .workspace-shell .page-content :where(button, input:not([type="checkbox"]), select) {
+    min-height: 34px;
+  }
+
+  .workspace-shell .page-content button[type="submit"],
+  .workspace-shell .page-content .tabs button.selected {
+    background: linear-gradient(115deg, #2459c7, #6640c7);
+    border-color: transparent;
+    color: #fff;
+  }
+
+  .workspace-shell .tabs,
+  .workspace-shell .profile-tabs {
+    gap: 4px;
+  }
+
+  .workspace-shell .tabs button,
+  .workspace-shell .profile-tabs button {
+    padding: 5px 10px;
+  }
+
+  .workspace-shell .tabs button {
+    min-height: 27px;
+  }
+
+  .workspace-shell .table-scroll {
+    max-height: clamp(215px, 43vh, 370px);
+    margin-top: 8px;
+    border-radius: 9px;
+    scrollbar-color: var(--border-strong) transparent;
+  }
+
+  .workspace-shell .table-scroll:first-child {
+    margin-top: 0;
+  }
+
+  .workspace-shell .table-scroll :is(th, td) {
+    padding: 6px 9px;
+    line-height: 1.35;
+  }
+
+  .workspace-shell .table-scroll td {
+    font-size: 0.81rem;
+  }
+
+  .workspace-shell .table-scroll td button {
+    min-height: 28px;
+    padding: 3px 8px;
+    font-size: 0.76rem;
+  }
+
+  .workspace-shell .table-scroll th button {
+    min-height: 0;
+    padding: 0;
+  }
+
+  .workspace-shell .table-scroll thead {
+    position: sticky;
+    z-index: 1;
+    top: 0;
+    background: color-mix(in srgb, var(--workspace-blue) 8%, var(--surface-muted));
+  }
+
+  .workspace-shell .pagination {
+    margin-top: 8px;
+    font-size: 0.78rem;
+  }
+
+  .workspace-shell .pagination button {
+    min-height: 29px;
+    padding: 4px 9px;
+  }
+
+  .workspace-chart .recharts-text,
+  .workspace-chart .recharts-legend-item-text,
+  .workspace-chart .recharts-default-tooltip {
+    font-size: 0.72rem;
+  }
+
+  .workspace-shell .notification.unread {
+    background: linear-gradient(95deg, var(--primary-soft), var(--surface));
+  }
+
+  .workspace-shell .details-grid,
+  .workspace-shell .stats-grid {
+    grid-template-columns: repeat(auto-fit, minmax(min(100%, 162px), 1fr));
+    gap: 10px;
+    margin-bottom: 14px;
+  }
+
+  .workspace-shell .stat-card {
+    --stat-tone: var(--workspace-blue);
+    padding: 12px 14px;
+    border-radius: 12px;
+    border-color: color-mix(in srgb, var(--stat-tone) 33%, var(--border));
+    background:
+      radial-gradient(ellipse at 100% 120%, color-mix(in srgb, var(--stat-tone) 20%, transparent), transparent 64%),
+      var(--workspace-panel);
+  }
+
+  .workspace-shell .stat-card:nth-child(even) {
+    --stat-tone: var(--workspace-violet);
+  }
+
+  .workspace-shell .stat-card::before {
+    width: 2px;
+    background: var(--stat-tone);
+  }
+
+  .workspace-shell .stat-card h2 {
+    margin: 5px 0 2px;
+    font-size: clamp(1.2rem, 2vw, 1.65rem);
+  }
+
+  .workspace-shell .stat-card-label {
+    display: flex;
+    align-items: center;
+    gap: 7px;
+  }
+
+  .workspace-shell .stat-card-label svg {
+    flex-shrink: 0;
+    color: var(--stat-tone);
+  }
+
+  .workspace-shell .welcome-banner {
+    gap: 12px;
+    margin-bottom: 14px;
+    padding: clamp(14px, 2vw, 24px);
+    border-radius: 14px;
+    background:
+      repeating-radial-gradient(circle at 95% 95%, transparent 0 27px, rgb(117 168 255 / 0.16) 28px 29px),
+      linear-gradient(115deg, #0b152b 12%, #17376e 68%, #413484);
+    box-shadow: var(--shadow);
+  }
+
+  .workspace-shell .welcome-banner p {
+    margin-top: 4px;
+  }
+
+  .workspace-shell .welcome-banner > div + div {
+    padding: 8px 12px;
+  }
+
+  .workspace-shell .quick-actions {
+    gap: 8px;
+  }
+
+  .workspace-shell .quick-actions a {
+    padding: 7px 11px;
+  }
+
+  .workspace-shell .toolbar-count {
+    align-self: center;
+    color: var(--muted);
+    font-size: 0.82rem;
+  }
+
+  @media (max-width: 600px) {
+    .workspace-shell .header {
+      row-gap: 6px;
+    }
+
+    .workspace-shell .filter-bar,
+    .workspace-shell .toolbar {
+      align-items: stretch;
+    }
+
+    .workspace-shell .stats-grid {
+      grid-template-columns: repeat(auto-fit, minmax(min(100%, 130px), 1fr));
+    }
+  }
+}
+
+.workspace-chart {
+  height: clamp(170px, 26vh, 224px);
+  min-width: 0;
+}

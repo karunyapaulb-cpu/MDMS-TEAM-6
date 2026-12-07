@@ -16,6 +16,8 @@ export default function TimeRangeToggle({
       {options.map((option) => (
         <button
           key={option}
+          type="button"
+          aria-pressed={value === option}
           className={value === option ? "selected" : ""}
           onClick={() => onChange(option)}
         >

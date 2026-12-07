@@ -1,35 +1,39 @@
+import { Activity, Bell, ChartNoAxesColumnIncreasing, ClipboardList, Gauge, House, MapPin, Receipt, Settings, Users } from "lucide-react";
+import type { LucideIcon } from "lucide-react";
+
 export type Role = "user" | "zone" | "enterprise";
 
 interface MenuItem {
   label: string;
   path: string;
+  icon: LucideIcon;
 }
 
 export const menuConfig: Record<Role, MenuItem[]> = {
   user: [
-    { label: "Dashboard", path: "/user/dashboard" },
-    { label: "Bills & Payments", path: "/user/bills" },
-    { label: "Meter Data", path: "/user/meter-data" },
-    { label: "Alerts", path: "/user/alerts" },
+    { label: "Dashboard", path: "/user/dashboard", icon: House },
+    { label: "Bills & Payments", path: "/user/bills", icon: Receipt },
+    { label: "Meter Data", path: "/user/meter-data", icon: Activity },
+    { label: "Alerts", path: "/user/alerts", icon: Bell },
   ],
 
   zone: [
-    { label: "Dashboard", path: "/zone/dashboard" },
-    { label: "Meter Management", path: "/zone/meters" },
-    { label: "User Management", path: "/zone/users" },
-    { label: "Reports & Analytics", path: "/zone/reports" },
-    { label: "Alerts", path: "/zone/alerts" },
-    { label: "Settings", path: "/zone/settings" },
+    { label: "Dashboard", path: "/zone/dashboard", icon: House },
+    { label: "Meter Management", path: "/zone/meters", icon: Gauge },
+    { label: "User Management", path: "/zone/users", icon: Users },
+    { label: "Reports & Analytics", path: "/zone/reports", icon: ChartNoAxesColumnIncreasing },
+    { label: "Alerts", path: "/zone/alerts", icon: Bell },
+    { label: "Settings", path: "/zone/settings", icon: Settings },
   ],
 
   enterprise: [
-    { label: "Dashboard", path: "/enterprise/dashboard" },
-    { label: "Zone Management", path: "/enterprise/zones" },
-    { label: "Meter Management", path: "/enterprise/meters" },
-    { label: "User & Role Management", path: "/enterprise/users" },
-    { label: "Reports & Analytics", path: "/enterprise/reports" },
-    { label: "Alerts", path: "/enterprise/alerts" },
-    { label: "Audit Logs", path: "/enterprise/audit-logs" },
-    { label: "Settings", path: "/enterprise/settings" },
+    { label: "Dashboard", path: "/enterprise/dashboard", icon: House },
+    { label: "Zone Management", path: "/enterprise/zones", icon: MapPin },
+    { label: "Meter Management", path: "/enterprise/meters", icon: Gauge },
+    { label: "User & Role Management", path: "/enterprise/users", icon: Users },
+    { label: "Reports & Analytics", path: "/enterprise/reports", icon: ChartNoAxesColumnIncreasing },
+    { label: "Alerts", path: "/enterprise/alerts", icon: Bell },
+    { label: "Audit Logs", path: "/enterprise/audit-logs", icon: ClipboardList },
+    { label: "Settings", path: "/enterprise/settings", icon: Settings },
   ],
 };

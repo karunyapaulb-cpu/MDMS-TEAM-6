@@ -28,6 +28,7 @@ export default function Bills() {
         subtitle="View your electricity billing history"
         actions={
           <select
+            aria-label="Bill status"
             value={status}
             onChange={(e) => {
               setStatus(e.target.value);

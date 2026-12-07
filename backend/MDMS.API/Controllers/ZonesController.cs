@@ -375,4 +375,108 @@ public class ZonesController(
             affectedUsers
         });
     }
+    [HttpGet("paged")]
+    public async Task<IActionResult> GetPagedZones(
+        string? search,
+        string? status,
+        int page = 1,
+        int pageSize = 10,
+        string sortBy = "id",
+        string sortDirection = "asc")
+    {
+        var query = db.Zones
+            .AsNoTracking()
+            .AsQueryable();
+
+        if (current.IsZoneAdmin)
+        {
+            if (current.ZoneId == null)
+                return Forbid();
+
+            query = query.Where(
+                z => z.Id == current.ZoneId);
+        }
+
+        if (!string.IsNullOrWhiteSpace(search))
+        {
+            search = search.Trim();
+
+            query = query.Where(z =>
+                z.Name.Contains(search) ||
+                z.Location.Contains(search) ||
+                z.Pincode.Contains(search) ||
+                z.Admin.Contains(search));
+        }
+
+        if (!string.IsNullOrWhiteSpace(status))
+        {
+            query = query.Where(
+                z => z.Status == status);
+        }
+
+        var result = query.Select(z => new
+        {
+            z.Id,
+            z.Name,
+            z.Location,
+            z.Pincode,
+            z.Description,
+            z.Admin,
+            z.Status,
+            z.Latitude,
+            z.Longitude,
+
+            TotalMeters = db.Meters.Count(
+                m => m.ZoneId == z.Id),
+
+            ActiveMeters = db.Meters.Count(
+                m => m.ZoneId == z.Id &&
+                    m.Status == "Active"),
+
+            TotalUsers = db.Users.Count(
+                u => u.ZoneId == z.Id &&
+                    u.Role == "Consumer")
+        });
+
+        var descending =
+            sortDirection == "desc";
+
+        var sorted = sortBy switch
+        {
+            "name" => descending
+                ? result.OrderByDescending(z => z.Name)
+                : result.OrderBy(z => z.Name),
+
+            "location" => descending
+                ? result.OrderByDescending(z => z.Location)
+                : result.OrderBy(z => z.Location),
+
+            "pincode" => descending
+                ? result.OrderByDescending(z => z.Pincode)
+                : result.OrderBy(z => z.Pincode),
+
+            "admin" => descending
+                ? result.OrderByDescending(z => z.Admin)
+                : result.OrderBy(z => z.Admin),
+
+            "totalMeters" => descending
+                ? result.OrderByDescending(z => z.TotalMeters)
+                : result.OrderBy(z => z.TotalMeters),
+
+            "status" => descending
+                ? result.OrderByDescending(z => z.Status)
+                : result.OrderBy(z => z.Status),
+
+            _ => descending
+                ? result.OrderByDescending(z => z.Id)
+                : result.OrderBy(z => z.Id)
+        };
+
+        return Ok(
+            await sorted
+                .ThenBy(z => z.Id)
+                .ToPagedResultAsync(
+                    page,
+                    pageSize));
+    }
 }

@@ -1,14 +1,10 @@
 import { useEffect, useState } from "react";
 import { Link, useNavigate } from "react-router-dom";
-import { Bell, Menu, Moon, Sun } from "lucide-react";
-
+import {  Menu, Moon, Sun } from "lucide-react";
+import NotificationBell from "../components/NotificationBell";
 import useAuth from "../../features/auth/hooks/useAuth";
 
-export default function Header({
-  onMenuClick,
-}: {
-  onMenuClick: () => void;
-}) {
+export default function Header({ onMenuClick }: { onMenuClick: () => void }) {
   const { user, logout } = useAuth();
 
   const navigate = useNavigate();
@@ -29,10 +25,7 @@ export default function Header({
 
   return (
     <header className="header">
-      <button
-        onClick={onMenuClick}
-        aria-label="Toggle menu"
-      >
+      <button onClick={onMenuClick} aria-label="Toggle menu">
         <Menu />
       </button>
 
@@ -40,14 +33,12 @@ export default function Header({
 
       <div className="header-actions">
         <span className="notification-bell">
-          <Bell size={20} /> 3
+          <NotificationBell />
         </span>
 
         <button
           aria-label="Switch theme"
-          onClick={() =>
-            setTheme(theme === "light" ? "dark" : "light")
-          }
+          onClick={() => setTheme(theme === "light" ? "dark" : "light")}
         >
           {theme === "light" ? <Moon /> : <Sun />}
         </button>
@@ -66,14 +57,9 @@ export default function Header({
 
             <small>{user?.email}</small>
 
-            <Link to="/profile">
-              Profile & Settings
-            </Link>
+            <Link to="/profile">Profile & Settings</Link>
 
-            <button
-              type="button"
-              onClick={handleLogout}
-            >
+            <button type="button" onClick={handleLogout}>
               Logout
             </button>
           </div>

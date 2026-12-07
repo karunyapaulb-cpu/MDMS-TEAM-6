@@ -4,8 +4,10 @@ import { Link, useNavigate, useLocation } from "react-router-dom";
 
 import { useForm } from "react-hook-form";
 import axios from "axios";
+import { Activity, ArrowLeft, ChartNoAxesCombined, ShieldCheck } from "lucide-react";
 
 import useAuth from "../hooks/useAuth";
+import PortalLayout from "../components/PortalLayout";
 
 interface LoginForm {
   email: string;
@@ -18,6 +20,7 @@ export default function Login() {
 
   const navigate = useNavigate();
   const location = useLocation();
+  const portal = new URLSearchParams(location.search).get("portal");
 
   const [showPassword, setShowPassword] = useState(false);
 
@@ -71,61 +74,76 @@ export default function Login() {
   }
 
   return (
-    <div className="auth-page">
-      <div className="auth-card">
-        <h1>MDMS</h1>
+    <PortalLayout
+      intro={
+        <>
+          <h2>Meter Data Management System</h2>
+          <ul className="portal-features">
+            <li><Activity size={16} aria-hidden="true" /> Real-time fleet and communication health</li>
+            <li><ShieldCheck size={16} aria-hidden="true" /> Automated validation, estimation and audit trail</li>
+            <li><ChartNoAxesCombined size={16} aria-hidden="true" /> Reports and exports for billing and planning</li>
+          </ul>
+        </>
+      }
+    >
+      <Link className="portal-back" to="/"><ArrowLeft size={16} aria-hidden="true" /> Back to home</Link>
+      <div className="portal-content">
+        <h1>Sign in</h1>
+        {portal === "customer" && <p>Customer portal</p>}
+        {portal === "admin" && <p>Admin portal</p>}
 
-        <p>Meter Data Management System</p>
+        <form className="portal-form" onSubmit={handleSubmit(onSubmit)}>
+          <div className="portal-field">
+            <label htmlFor="login-email">Email</label>
+            <input
+              id="login-email"
+              type="email"
+              autoComplete="username"
+              placeholder="name@utility.com"
+              aria-invalid={Boolean(errors.email)}
+              aria-describedby={errors.email ? "login-email-error" : undefined}
+              {...register("email", {
+                required: "Email is required",
+                pattern: {
+                  value: /^[^\s@]+@[^\s@]+\.[^\s@]+$/,
+                  message: "Enter a valid email",
+                },
+              })}
+            />
+            {errors.email && <p id="login-email-error" className="portal-error" role="alert">{errors.email.message}</p>}
+          </div>
 
-        <h2>Login</h2>
+          <div className="portal-field">
+            <label htmlFor="login-password">Password</label>
+            <div className="portal-password">
+              <input
+                id="login-password"
+                type={showPassword ? "text" : "password"}
+                autoComplete="current-password"
+                placeholder="Enter your password"
+                aria-invalid={Boolean(errors.password)}
+                aria-describedby={errors.password ? "login-password-error" : undefined}
+                {...register("password", { required: "Password is required" })}
+              />
+              <button type="button" aria-controls="login-password" aria-label={showPassword ? "Hide password" : "Show password"} onClick={() => setShowPassword(!showPassword)}>
+                {showPassword ? "Hide" : "Show"}
+              </button>
+            </div>
+            {errors.password && <p id="login-password-error" className="portal-error" role="alert">{errors.password.message}</p>}
+          </div>
 
-        <form onSubmit={handleSubmit(onSubmit)}>
-          <label>Email</label>
+          <div className="portal-form-options">
+            <label><input type="checkbox" {...register("remember")} /> Keep me signed in</label>
+            <Link to="/forgot-password">Forgot password?</Link>
+          </div>
 
-          <input
-            type="email"
-            {...register("email", {
-              required: "Email is required",
-              pattern: {
-                value: /^[^\s@]+@[^\s@]+\.[^\s@]+$/,
-                message: "Enter a valid email",
-              },
-            })}
-          />
+          {error && <p className="portal-error" role="alert">{error}</p>}
 
-          {errors.email && <p className="error">{errors.email.message}</p>}
-
-          <label>Password</label>
-
-          <input
-            type={showPassword ? "text" : "password"}
-            {...register("password", {
-              required: "Password is required",
-            })}
-          />
-
-          <button type="button" onClick={() => setShowPassword(!showPassword)}>
-            {showPassword ? "Hide" : "Show"}
-          </button>
-
-          {errors.password && (
-            <p className="error">{errors.password.message}</p>
-          )}
-
-          <label>
-            <input type="checkbox" {...register("remember")} />
-            Remember me
-          </label>
-
-          <Link to="/forgot-password">Forgot password?</Link>
-
-          {error && <p className="error">{error}</p>}
-
-          <button type="submit" disabled={isSubmitting}>
-            {isSubmitting ? "Signing in..." : "Login"}
+          <button className="portal-submit" type="submit" disabled={isSubmitting}>
+            {isSubmitting ? "Signing in..." : "Sign in"}
           </button>
         </form>
       </div>
-    </div>
+    </PortalLayout>
   );
 }

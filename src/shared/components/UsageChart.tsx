@@ -1,3 +1,4 @@
+import { useId } from "react";
 import {
   ResponsiveContainer,
   LineChart,
@@ -28,34 +29,49 @@ export default function UsageChart({
   currentLabel = "Current consumption",
   previousLabel = "Previous consumption",
 }: Props) {
+  const fillId = useId();
+
   if (!data.length) {
     return <p>No chart data available.</p>;
   }
 
   return (
-    <div style={{ width: "100%", height: 320 }}>
+    <div className="workspace-chart">
       <ResponsiveContainer width="100%" height="100%">
         {type === "bar" ? (
           <BarChart data={data}>
-            <CartesianGrid strokeDasharray="3 3" />
-            <XAxis dataKey="label" />
-            <YAxis />
-            <Tooltip />
-            <Legend />
+            <defs>
+              <linearGradient id={fillId} x1="0" y1="0" x2="0" y2="1">
+                <stop offset="0%" stopColor="var(--dashboard-chart-blue)" />
+                <stop offset="100%" stopColor="var(--dashboard-chart-violet)" />
+              </linearGradient>
+            </defs>
+            <CartesianGrid strokeDasharray="3 3" vertical={false} />
+            <XAxis dataKey="label" height={25} minTickGap={12} />
+            <YAxis width={48} />
+            <Tooltip cursor={{ fill: "var(--surface-hover)" }} />
+            {compare && <Legend iconSize={9} />}
 
-            <Bar dataKey="current" name={currentLabel} fill="#2563eb" />
+            <Bar
+              dataKey="current"
+              name={currentLabel}
+              fill={`url(#${fillId})`}
+              legendType="square"
+              radius={[4, 4, 0, 0]}
+              maxBarSize={42}
+            />
 
             {compare && (
-              <Bar dataKey="previous" name={previousLabel} fill="#14b8a6" />
+              <Bar dataKey="previous" name={previousLabel} fill="#14b8a6" radius={[4, 4, 0, 0]} maxBarSize={42} />
             )}
           </BarChart>
         ) : (
           <LineChart data={data}>
             <CartesianGrid strokeDasharray="3 3" />
-            <XAxis dataKey="label" />
-            <YAxis />
+            <XAxis dataKey="label" height={25} minTickGap={12} />
+            <YAxis width={48} />
             <Tooltip />
-            <Legend />
+            <Legend iconSize={9} />
 
             <Line
               type="monotone"
