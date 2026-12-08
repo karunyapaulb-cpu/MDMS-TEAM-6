@@ -1,3 +1,4 @@
+import { useTranslation } from "react-i18next";
 import { useCallback, useId } from "react";
 
 import {
@@ -30,6 +31,7 @@ export default function CalculatedUsageChart({
   meterId,
   endDate,
 }: Props) {
+  const { t } = useTranslation();
   const fillId = useId();
   // Fetch calculated consumption
 
@@ -73,8 +75,8 @@ export default function CalculatedUsageChart({
         <AreaChart data={usage.data}>
           <defs>
             <linearGradient id={fillId} x1="0" y1="0" x2="0" y2="1">
-              <stop offset="0%" stopColor="var(--dashboard-chart-blue)" stopOpacity={0.34} />
-              <stop offset="100%" stopColor="var(--dashboard-chart-blue)" stopOpacity={0.02} />
+              <stop offset="0%" stopColor="var(--dashboard-chart-blue)" stopOpacity={0.44} />
+              <stop offset="100%" stopColor="var(--dashboard-chart-violet)" stopOpacity={0.07} />
             </linearGradient>
           </defs>
           <CartesianGrid strokeDasharray="3 3" />
@@ -85,7 +87,7 @@ export default function CalculatedUsageChart({
           <Area
             type="monotone"
             dataKey="value"
-            name="Consumption"
+            name={t("Consumption")}
             stroke="var(--dashboard-chart-blue)"
             fill={`url(#${fillId})`}
             strokeWidth={2}

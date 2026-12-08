@@ -1,4 +1,9 @@
 @media screen {
+  .workspace-shell:lang(kn),
+  .workspace-shell:lang(hi) {
+    font-family: "Plus Jakarta Sans", "Nirmala UI", system-ui, sans-serif;
+  }
+
   .workspace-shell {
     background:
       radial-gradient(ellipse at 72% 0%, color-mix(in srgb, #7253ee 12%, transparent), transparent 35%),
@@ -336,7 +341,9 @@
     position: sticky;
     z-index: 1;
     top: 0;
-    background: color-mix(in srgb, var(--workspace-blue) 8%, var(--surface-muted));
+    background: linear-gradient(110deg,
+      color-mix(in srgb, var(--workspace-blue) 11%, var(--surface)),
+      color-mix(in srgb, var(--workspace-violet) 9%, var(--surface)));
   }
 
   .workspace-shell .pagination {
@@ -432,6 +439,57 @@
     align-self: center;
     color: var(--muted);
     font-size: 0.82rem;
+  }
+
+  .record-form,
+  .record-form-fields {
+    display: grid;
+    gap: 12px;
+  }
+
+  .record-form-fields {
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+  }
+
+  .record-form-fields--lead > :first-child {
+    grid-column: 1 / -1;
+  }
+
+  .record-form-fields .form-field,
+  .record-form-fields :is(input, select) {
+    width: 100%;
+    min-width: 0;
+  }
+
+  .record-form-fields input[aria-invalid="true"] {
+    border-color: var(--error);
+  }
+
+  .record-form-hint {
+    margin: 0;
+    color: var(--muted);
+  }
+
+  .record-form-error {
+    margin: 0;
+    padding: 9px 11px;
+    border: 1px solid color-mix(in srgb, var(--bad-fg) 37%, var(--bad-bg));
+    border-radius: 8px;
+    background: var(--bad-bg);
+    color: var(--bad-fg);
+    font-weight: 600;
+  }
+
+  .record-form-actions {
+    display: flex;
+    justify-content: flex-end;
+    padding-top: 4px;
+  }
+
+  @media (max-width: 480px) {
+    .record-form-fields {
+      grid-template-columns: minmax(0, 1fr);
+    }
   }
 
   @media (max-width: 600px) {

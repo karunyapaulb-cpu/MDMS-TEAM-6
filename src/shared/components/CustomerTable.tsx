@@ -1,6 +1,8 @@
 import { useCallback, useState } from "react";
 
+import { useTranslation } from "react-i18next";
 import Modal from "./Modal";
+import Input from "./Input";
 import StatusBadge from "./StatusBadge";
 import DataTable from "./DataTable";
 
@@ -36,6 +38,7 @@ const emptyForm: CustomerRequest = {
 const pageSize = 10;
 
 export default function CustomerTable({ zoneId, enterprise = false }: Props) {
+  const { t } = useTranslation();
   // Server-side table parameters
 
   const {
@@ -63,6 +66,7 @@ export default function CustomerTable({ zoneId, enterprise = false }: Props) {
   const [message, setMessage] = useState("");
 
   const [error, setError] = useState("");
+  const duplicateEmail = /email.*already exists/i.test(error);
 
   // Fetch paginated users from backend
 
@@ -223,7 +227,7 @@ export default function CustomerTable({ zoneId, enterprise = false }: Props) {
                 disabled={saving || users.loading}
                 onClick={() => openEdit(user)}
               >
-                Edit
+                {t("Edit")}
               </button>
 
               <button
@@ -232,7 +236,7 @@ export default function CustomerTable({ zoneId, enterprise = false }: Props) {
                 disabled={saving || users.loading}
                 onClick={() => changeStatus(user)}
               >
-                {user.status === "Active" ? "Deactivate" : "Activate"}
+                {t(user.status === "Active" ? "Deactivate" : "Activate")}
               </button>
             </>
           )}
@@ -243,13 +247,13 @@ export default function CustomerTable({ zoneId, enterprise = false }: Props) {
 
   const statusFilter = (
     <select
-      aria-label="User status"
+      aria-label={t("User status")}
       value={status}
       onChange={(event) => setStatus(event.target.value)}
     >
-      <option value="">All statuses</option>
-      <option value="Active">Active</option>
-      <option value="Deactivated">Deactivated</option>
+      <option value="">{t("All statuses")}</option>
+      <option value="Active">{t("Active")}</option>
+      <option value="Deactivated">{t("Deactivated")}</option>
     </select>
   );
 
@@ -259,7 +263,7 @@ export default function CustomerTable({ zoneId, enterprise = false }: Props) {
 
       {message && <p role="status">{message}</p>}
 
-      {error && !open && <p role="alert">{error}</p>}
+      {error && !open && <p className="record-form-error" role="alert">{t(error)}</p>}
 
       {users.error && <p role="alert">{users.error}</p>}
 
@@ -269,7 +273,7 @@ export default function CustomerTable({ zoneId, enterprise = false }: Props) {
         <div className="toolbar">
           {statusFilter}
           <button type="button" disabled={saving} onClick={openAdd}>
-            Add Customer
+            {t("Add Customer")}
           </button>
         </div>
       )}
@@ -305,63 +309,57 @@ export default function CustomerTable({ zoneId, enterprise = false }: Props) {
           }
         }}
       >
-        <form onSubmit={save}>
-          {error && <p role="alert">{error}</p>}
-
-          <label>Name</label>
-
-          <input
-            required
-            maxLength={100}
-            disabled={saving}
-            value={form.name}
-            onChange={(event) =>
-              setForm({
-                ...form,
-                name: event.target.value,
-              })
-            }
-          />
-
-          <label>Email</label>
-
-          <input
-            required
-            type="email"
-            maxLength={254}
-            disabled={saving}
-            value={form.email}
-            onChange={(event) =>
-              setForm({
-                ...form,
-                email: event.target.value,
-              })
-            }
-          />
-
-          <label>Phone</label>
-
-          <input
-            required
-            type="tel"
-            maxLength={20}
-            disabled={saving}
-            value={form.phone}
-            onChange={(event) =>
-              setForm({
-                ...form,
-                phone: event.target.value,
-              })
-            }
-          />
+        <form className="record-form" onSubmit={save}>
+          <div className="record-form-fields record-form-fields--lead">
+            <Input
+              label="Name"
+              autoComplete="name"
+              maxLength={100}
+              required
+              disabled={saving}
+              value={form.name}
+              onChange={(event) => setForm({ ...form, name: event.target.value })}
+            />
+            <Input
+              label="Email"
+              type="email"
+              autoComplete="email"
+              maxLength={254}
+              required
+              disabled={saving}
+              value={form.email}
+              aria-invalid={duplicateEmail}
+              aria-describedby={duplicateEmail ? "record-form-error" : undefined}
+              onChange={(event) => {
+                setForm({ ...form, email: event.target.value });
+                if (duplicateEmail) setError("");
+              }}
+            />
+            <Input
+              label="Phone"
+              type="tel"
+              autoComplete="tel"
+              maxLength={20}
+              required
+              disabled={saving}
+              value={form.phone}
+              onChange={(event) => setForm({ ...form, phone: event.target.value })}
+            />
+          </div>
 
           {!editing && (
-            <p>Login credentials will be sent to the customer's email.</p>
+            <p className="record-form-hint">{t("Login credentials will be sent to the customer's email.")}</p>
           )}
 
-          <button type="submit" disabled={saving}>
-            {saving ? "Saving..." : "Save"}
-          </button>
+          {error && (
+            <p id="record-form-error" className="record-form-error" role="alert">{t(error)}</p>
+          )}
+
+          <div className="record-form-actions">
+            <button type="submit" disabled={saving}>
+              {t(saving ? "Saving..." : "Save")}
+            </button>
+          </div>
         </form>
       </Modal>
     </section>

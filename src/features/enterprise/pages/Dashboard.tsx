@@ -1,6 +1,7 @@
 import { useCallback, useState } from "react";
 import { ArrowRight, Bell, ChartNoAxesColumnIncreasing, Gauge, Layers, Map, TriangleAlert, Zap } from "lucide-react";
 import { Link } from "react-router-dom";
+import { useTranslation } from "react-i18next";
 
 import PageHeader from "../../../shared/components/PageHeader";
 import ChartCard from "../../../shared/components/ChartCard";
@@ -16,6 +17,7 @@ import { getEnterpriseDashboard, getZoneComparison } from "../services/enterpris
 import "./dashboard.css";
 
 export default function Dashboard() {
+  const { t } = useTranslation();
   const [range, setRange] = useState<TimeRange>("Month");
   const summary = useApi(useCallback(() => getEnterpriseDashboard(), []));
   const chart = useApi(useCallback(() => getZoneComparison("Month"), []));
@@ -42,7 +44,7 @@ export default function Dashboard() {
         {metrics.map(({ label, value, Icon, tone }) => (
           <div key={tone} className={`enterprise-metric enterprise-metric--${tone}`}>
             <span className="enterprise-metric-icon"><Icon size={18} aria-hidden="true" /></span>
-            <div><p>{label}</p><strong>{value}</strong></div>
+            <div><p>{t(label)}</p><strong>{value}</strong></div>
           </div>
         ))}
       </div>
@@ -83,18 +85,18 @@ export default function Dashboard() {
         <ChartCard
           title="Recent critical alerts"
           icon={<Bell aria-hidden="true" />}
-          actions={<Link to="/enterprise/alerts">View all <ArrowRight size={14} aria-hidden="true" /></Link>}
+          actions={<Link to="/enterprise/alerts">{t("View all")} <ArrowRight size={14} aria-hidden="true" /></Link>}
         >
           {data.recentAlerts.length === 0 ? (
-            <p>No recent critical alerts.</p>
+            <p>{t("No recent critical alerts.")}</p>
           ) : (
             <ul className="enterprise-alerts" tabIndex={0} aria-label="Recent critical alerts">
               {data.recentAlerts.map((alert) => (
                 <li key={alert.id}>
                   <span className="enterprise-alert-icon"><TriangleAlert size={16} aria-hidden="true" /></span>
                   <div>
-                    <strong>{alert.message}</strong>
-                    <p>Meter ID: {alert.meterId}</p>
+                    <strong>{t(alert.message)}</strong>
+                    <p>{t("Meter ID")}: {alert.meterId}</p>
                   </div>
                   <StatusBadge status={alert.severity} />
                 </li>

@@ -1,4 +1,5 @@
 import { useId } from "react";
+import { useTranslation } from "react-i18next";
 import {
   ResponsiveContainer,
   LineChart,
@@ -29,6 +30,7 @@ export default function UsageChart({
   currentLabel = "Current consumption",
   previousLabel = "Previous consumption",
 }: Props) {
+  const { t } = useTranslation();
   const fillId = useId();
 
   if (!data.length) {
@@ -54,7 +56,7 @@ export default function UsageChart({
 
             <Bar
               dataKey="current"
-              name={currentLabel}
+              name={t(currentLabel)}
               fill={`url(#${fillId})`}
               legendType="square"
               radius={[4, 4, 0, 0]}
@@ -62,7 +64,7 @@ export default function UsageChart({
             />
 
             {compare && (
-              <Bar dataKey="previous" name={previousLabel} fill="#14b8a6" radius={[4, 4, 0, 0]} maxBarSize={42} />
+              <Bar dataKey="previous" name={t(previousLabel)} fill="#0e9f95" radius={[4, 4, 0, 0]} maxBarSize={42} />
             )}
           </BarChart>
         ) : (
@@ -76,8 +78,8 @@ export default function UsageChart({
             <Line
               type="monotone"
               dataKey="current"
-              name={currentLabel}
-              stroke="#2563eb"
+              name={t(currentLabel)}
+              stroke="var(--dashboard-chart-blue)"
               strokeWidth={3}
             />
 
@@ -85,8 +87,8 @@ export default function UsageChart({
               <Line
                 type="monotone"
                 dataKey="previous"
-                name={previousLabel}
-                stroke="#14b8a6"
+                name={t(previousLabel)}
+                stroke="#0e9f95"
                 strokeWidth={2}
                 strokeDasharray="5 5"
               />

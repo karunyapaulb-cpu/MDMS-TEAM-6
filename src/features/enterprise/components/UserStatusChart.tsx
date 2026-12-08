@@ -1,3 +1,4 @@
+import { useTranslation } from "react-i18next";
 import { useCallback, useState } from "react";
 
 import {
@@ -20,6 +21,7 @@ interface UserStatus {
 }
 
 export default function UserStatusChart() {
+  const { t } = useTranslation();
   const currentYear = new Date().getFullYear();
 
   const [year, setYear] = useState(currentYear);
@@ -86,14 +88,14 @@ export default function UserStatusChart() {
             )}
             <div className="user-status-total">
               <strong>{status.loading ? "–" : total.toLocaleString()}</strong>
-              <span>Total users</span>
+              <span>{t("Total users")}</span>
             </div>
           </div>
 
           <div className="user-status-stats">
             {data.map(({ name, value, color }) => (
               <div key={name} className="user-status-stat">
-                <span><i aria-hidden="true" style={{ backgroundColor: color }} />{name}</span>
+                <span><i aria-hidden="true" style={{ backgroundColor: color }} />{t(name)}</span>
                 <strong>{status.loading ? "–" : value.toLocaleString()}</strong>
                 <small>{status.loading ? "Loading…" : `${total ? (value / total * 100).toFixed(1) : "0.0"}% of users`}</small>
               </div>

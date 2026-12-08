@@ -1,3 +1,4 @@
+import { useTranslation } from "react-i18next";
 import { useState } from "react";
 
 import { Link, useNavigate, useLocation } from "react-router-dom";
@@ -16,6 +17,7 @@ interface LoginForm {
 }
 
 export default function Login() {
+  const { t } = useTranslation();
   const { login } = useAuth();
 
   const navigate = useNavigate();
@@ -86,15 +88,15 @@ export default function Login() {
         </>
       }
     >
-      <Link className="portal-back" to="/"><ArrowLeft size={16} aria-hidden="true" /> Back to home</Link>
+      <Link className="portal-back" to="/"><ArrowLeft size={16} aria-hidden="true" /> {t("Back to home")}</Link>
       <div className="portal-content">
-        <h1>Sign in</h1>
-        {portal === "customer" && <p>Customer portal</p>}
-        {portal === "admin" && <p>Admin portal</p>}
+        <h1>{t("Sign in")}</h1>
+        {portal === "customer" && <p>{t("Customer portal")}</p>}
+        {portal === "admin" && <p>{t("Admin portal")}</p>}
 
         <form className="portal-form" onSubmit={handleSubmit(onSubmit)}>
           <div className="portal-field">
-            <label htmlFor="login-email">Email</label>
+            <label htmlFor="login-email">{t("Email")}</label>
             <input
               id="login-email"
               type="email"
@@ -114,7 +116,7 @@ export default function Login() {
           </div>
 
           <div className="portal-field">
-            <label htmlFor="login-password">Password</label>
+            <label htmlFor="login-password">{t("Password")}</label>
             <div className="portal-password">
               <input
                 id="login-password"
@@ -126,21 +128,21 @@ export default function Login() {
                 {...register("password", { required: "Password is required" })}
               />
               <button type="button" aria-controls="login-password" aria-label={showPassword ? "Hide password" : "Show password"} onClick={() => setShowPassword(!showPassword)}>
-                {showPassword ? "Hide" : "Show"}
+                {t(showPassword ? "Hide" : "Show")}
               </button>
             </div>
             {errors.password && <p id="login-password-error" className="portal-error" role="alert">{errors.password.message}</p>}
           </div>
 
           <div className="portal-form-options">
-            <label><input type="checkbox" {...register("remember")} /> Keep me signed in</label>
-            <Link to="/forgot-password">Forgot password?</Link>
+            <label><input type="checkbox" {...register("remember")} /> {t("Keep me signed in")}</label>
+            <Link to="/forgot-password">{t("Forgot password?")}</Link>
           </div>
 
           {error && <p className="portal-error" role="alert">{error}</p>}
 
           <button className="portal-submit" type="submit" disabled={isSubmitting}>
-            {isSubmitting ? "Signing in..." : "Sign in"}
+            {t(isSubmitting ? "Signing in..." : "Sign in")}
           </button>
         </form>
       </div>

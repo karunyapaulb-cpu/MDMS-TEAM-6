@@ -1,4 +1,5 @@
-import { useCallback, useMemo } from "react";
+import { useCallback, useId, useMemo } from "react";
+import { useTranslation } from "react-i18next";
 import { Bar, BarChart, CartesianGrid, ResponsiveContainer, Tooltip, XAxis, YAxis } from "recharts";
 
 import Skeleton from "./Skeleton";
@@ -35,6 +36,8 @@ function nextMonth(timestamp: number) {
 }
 
 export default function ReadingUsageTrend({ loadReadings, maxDays, from, to, grouping }: Props) {
+  const { t } = useTranslation();
+  const fillId = useId();
   const start = Date.parse(from);
   const end = Date.parse(to) + dayMs;
   const validDates = Number.isFinite(start) && Number.isFinite(end) && end > start;
@@ -90,7 +93,7 @@ export default function ReadingUsageTrend({ loadReadings, maxDays, from, to, gro
   if (!supportedRange) return <p>Select a shorter date range to view the trend.</p>;
   if (report.loading) return <Skeleton />;
   if (report.error) return <p role="alert">Unable to load the usage trend. Try a shorter date range.</p>;
-  if (!report.data?.length) return <p>No readings match the selected filters.</p>;
+  if (!report.data?.length) return <p>{t("No readings match the selected filters.")}</p>;
 
   const total = buckets.reduce((sum, point) => sum + (point.value ?? 0), 0);
   const peak = buckets.reduce<typeof buckets[number] | undefined>((highest, point) =>
@@ -103,14 +106,20 @@ export default function ReadingUsageTrend({ loadReadings, maxDays, from, to, gro
   return (
     <>
       <dl className="reading-usage-summary">
-        <div><dt>Total usage</dt><dd>{units.format(total)} kWh</dd></div>
-        <div><dt>Peak {grouping.toLowerCase()}</dt><dd>{units.format(peak?.value ?? 0)} kWh</dd></div>
-        <div><dt>Readings</dt><dd>{report.data.length.toLocaleString("en-IN")}</dd></div>
+        <div><dt>{t("Total usage")}</dt><dd>{units.format(total)} kWh</dd></div>
+        <div><dt>{t("Peak period")}</dt><dd>{units.format(peak?.value ?? 0)} kWh</dd></div>
+        <div><dt>{t("Readings")}</dt><dd>{report.data.length.toLocaleString("en-IN")}</dd></div>
       </dl>
 
       <div className="workspace-chart reading-usage-chart">
         <ResponsiveContainer width="100%" height="100%">
           <BarChart data={buckets} margin={{ top: 6, right: 8 }}>
+            <defs>
+              <linearGradient id={fillId} x1="0" y1="0" x2="0" y2="1">
+                <stop offset="0%" stopColor="var(--usage-chart-teal, #0ea5a0)" />
+                <stop offset="100%" stopColor="var(--dashboard-chart-blue)" />
+              </linearGradient>
+            </defs>
             <CartesianGrid strokeDasharray="3 3" vertical={false} />
             <XAxis dataKey="start" height={25} minTickGap={14} tickFormatter={(value: number) => labels.get(value)?.label ?? ""} />
             <YAxis width={54} tickFormatter={(value: number) => axisUnits.format(value)} />
@@ -118,15 +127,15 @@ export default function ReadingUsageTrend({ loadReadings, maxDays, from, to, gro
               filterNull={false}
               cursor={{ fill: "var(--surface-hover)" }}
               labelFormatter={(value) => labels.get(Number(value))?.detail ?? ""}
-              formatter={(value) => typeof value === "number" ? `${units.format(value)} kWh` : "No readings"}
+              formatter={(value) => typeof value === "number" ? `${units.format(value)} kWh` : t("No readings")}
             />
-            <Bar dataKey="value" name="Consumption" fill="var(--dashboard-chart-blue)" radius={[4, 4, 0, 0]} maxBarSize={36} isAnimationActive={false} />
+            <Bar dataKey="value" name={t("Consumption")} fill={`url(#${fillId})`} radius={[4, 4, 0, 0]} maxBarSize={36} isAnimationActive={false} />
           </BarChart>
         </ResponsiveContainer>
       </div>
       <p className="reading-usage-note">
-        Consumption in kWh. Hover or focus a period to see its usage.
-        {peak && <> Peak period: {peak.detail}.</>}
+        {t("Consumption in kWh. Hover or focus a period to see its usage.")}
+        {peak && <> {t("Peak period")}: {peak.detail}.</>}
       </p>
     </>
   );

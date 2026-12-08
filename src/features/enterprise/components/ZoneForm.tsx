@@ -1,4 +1,5 @@
 import type { FormEvent } from "react";
+import { useTranslation } from "react-i18next";
 
 import type {
   CreateZoneRequest,
@@ -28,6 +29,8 @@ export default function ZoneForm({
   saving,
   error,
 }: Props) {
+  const { t } = useTranslation();
+  const duplicateEmail = /email.*already exists/i.test(error);
 
   function handleSubmit(
     event: FormEvent<HTMLFormElement>
@@ -53,10 +56,6 @@ export default function ZoneForm({
       className="zone-form"
       onSubmit={handleSubmit}
     >
-      {error && (
-        <p role="alert">{error}</p>
-      )}
-
       <fieldset disabled={saving}>
 
         <h3>Zone Details</h3>
@@ -167,6 +166,8 @@ export default function ZoneForm({
               type="email"
               maxLength={254}
               value={form.adminEmail}
+              aria-invalid={duplicateEmail}
+              aria-describedby={duplicateEmail ? "zone-form-error" : undefined}
               onChange={(e) =>
                 updateField(
                   "adminEmail",
@@ -197,6 +198,8 @@ export default function ZoneForm({
             </p>
           </>
         )}
+
+        {error && <p id="zone-form-error" className="record-form-error" role="alert">{t(error)}</p>}
 
         <button
           type="submit"

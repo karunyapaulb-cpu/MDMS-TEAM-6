@@ -27,7 +27,7 @@ export default function Landing() {
           <h1>Every meter<br />reading, accounted for.</h1>
           <p>Collect, validate and analyse meter data in one secure platform, so utilities can bill with confidence and customers can see exactly what they use.</p>
           <ul className="portal-badges">
-            <li><Activity size={14} aria-hidden="true" /> Live monitoring</li>
+            <li><Activity size={14} aria-hidden="true" /> Monitoring</li>
             <li><ShieldCheck size={14} aria-hidden="true" /> Validated data</li>
             <li><ChartNoAxesCombined size={14} aria-hidden="true" /> Billing-ready analytics</li>
           </ul>

@@ -1,5 +1,6 @@
 import { NavLink } from "react-router-dom";
 import { Zap } from "lucide-react";
+import { useTranslation } from "react-i18next";
 import { menuConfig } from "./menuConfig";
 import type { Role } from "./menuConfig";
 
@@ -16,18 +17,19 @@ const portalLabels: Record<Role, string> = {
 };
 
 export default function Sidebar({ role, open, onClose }: Props) {
+  const { t } = useTranslation();
   return (
     <aside className={`sidebar ${open ? "open" : ""}`}>
       <h2>
         <span className="workspace-brand-mark"><Zap size={21} aria-hidden="true" /></span>
         <span>
           MDMS
-          <small>Meter Data Management System</small>
+          <small>{t("Meter Data Management System")}</small>
         </span>
       </h2>
-      <p>{portalLabels[role]}</p>
+      <p>{t(portalLabels[role])}</p>
 
-      <nav aria-label={`${portalLabels[role]} navigation`}>
+      <nav aria-label={t(portalLabels[role])}>
         {menuConfig[role].map(({ path, label, icon: Icon }) => (
           <NavLink
             key={path}
@@ -36,7 +38,7 @@ export default function Sidebar({ role, open, onClose }: Props) {
             className={({ isActive }) => (isActive ? "active" : "")}
           >
             <Icon size={16} aria-hidden="true" />
-            {label}
+            {t(label)}
           </NavLink>
         ))}
       </nav>

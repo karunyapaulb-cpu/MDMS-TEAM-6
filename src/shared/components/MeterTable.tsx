@@ -11,6 +11,9 @@ import { exportMeters } from "../../services/exportService";
 import StatusBadge from "./StatusBadge";
 import Modal from "./Modal";
 import MeterImport from "./MeterImport";
+import Input from "./Input";
+import Select from "./Select";
+import { useTranslation } from "react-i18next";
 
 import {
   getMeters,
@@ -83,6 +86,8 @@ export default function MeterTable({
   const [message, setMessage] = useState("");
 
   const [error, setError] = useState("");
+  const { t } = useTranslation();
+  const duplicateNumber = /meter number.*already exists/i.test(error);
 
   const [confirmation, setConfirmation] = useState<{
     message: string;
@@ -473,93 +478,74 @@ export default function MeterTable({
           }
         }}
       >
-        <form onSubmit={saveMeter}>
-          {error && <p role="alert">{error}</p>}
+        <form className="record-form" onSubmit={saveMeter}>
+          <div className="record-form-fields">
+            <Input
+              label="Meter Number"
+              required
+              maxLength={100}
+              disabled={saving}
+              value={form.meterNumber}
+              aria-invalid={duplicateNumber}
+              aria-describedby={duplicateNumber ? "meter-form-error" : undefined}
+              onChange={(event) => {
+                setForm({ ...form, meterNumber: event.target.value });
+                if (duplicateNumber) setError("");
+              }}
+            />
 
-          <label>Meter Number</label>
+            <label className="form-field">
+              <span>{t("Customer")}</span>
+              <select
+                required
+                disabled={saving || customers.loading}
+                value={form.userId || ""}
+                onChange={(event) => setForm({ ...form, userId: Number(event.target.value) })}
+              >
+                <option value="">
+                  {t(customers.loading ? "Loading customers..." : "Select Customer")}
+                </option>
+                {activeCustomers.map((customer) => (
+                  <option key={customer.id} value={customer.id}>{customer.name}</option>
+                ))}
+              </select>
+            </label>
 
-          <input
-            required
-            maxLength={100}
-            disabled={saving}
-            value={form.meterNumber}
-            onChange={(event) =>
-              setForm({
-                ...form,
-                meterNumber: event.target.value,
-              })
-            }
-          />
+            <Input
+              label="Address"
+              required
+              maxLength={300}
+              disabled={saving}
+              value={form.address}
+              onChange={(event) => setForm({ ...form, address: event.target.value })}
+            />
 
-          <label>Customer</label>
+            <Select
+              label="Tariff Category"
+              disabled={saving}
+              value={form.tariffCategory}
+              options={["Domestic", "Commercial", "Industrial"].map((category) => ({
+                value: category,
+                label: category,
+              }))}
+              onChange={(event) => setForm({ ...form, tariffCategory: event.target.value })}
+            />
+          </div>
 
-          <select
-            required
-            disabled={saving || customers.loading}
-            value={form.userId || ""}
-            onChange={(event) =>
-              setForm({
-                ...form,
-                userId: Number(event.target.value),
-              })
-            }
-          >
-            <option value="">
-              {customers.loading ? "Loading customers..." : "Select Customer"}
-            </option>
+          {(error || customers.error) && (
+            <p id="meter-form-error" className="record-form-error" role="alert">
+              {t(error || customers.error)}
+            </p>
+          )}
 
-            {activeCustomers.map((customer) => (
-              <option key={customer.id} value={customer.id}>
-                {customer.name}
-              </option>
-            ))}
-          </select>
-
-          {customers.error && <p role="alert">{customers.error}</p>}
-
-          <label>Address</label>
-
-          <input
-            required
-            maxLength={300}
-            disabled={saving}
-            value={form.address}
-            onChange={(event) =>
-              setForm({
-                ...form,
-                address: event.target.value,
-              })
-            }
-          />
-
-          <label>Tariff Category</label>
-
-          <select
-            disabled={saving}
-            value={form.tariffCategory}
-            onChange={(event) =>
-              setForm({
-                ...form,
-                tariffCategory: event.target.value,
-              })
-            }
-          >
-            <option>Domestic</option>
-            <option>Commercial</option>
-            <option>Industrial</option>
-          </select>
-
-          <button
-            type="submit"
-            disabled={
-              saving ||
-              customers.loading ||
-              !!customers.error ||
-              form.userId === 0
-            }
-          >
-            {saving ? "Saving..." : "Save Meter"}
-          </button>
+          <div className="record-form-actions">
+            <button
+              type="submit"
+              disabled={saving || customers.loading || !!customers.error || form.userId === 0}
+            >
+              {t(saving ? "Saving..." : "Save Meter")}
+            </button>
+          </div>
         </form>
       </Modal>
 

@@ -1,5 +1,6 @@
 import type { ReactNode } from "react";
 import { Zap } from "lucide-react";
+import { useTranslation } from "react-i18next";
 import "./portal.css";
 
 export default function PortalLayout({
@@ -11,6 +12,7 @@ export default function PortalLayout({
   intro: ReactNode;
   children: ReactNode;
 }) {
+  const { t } = useTranslation();
   return (
     <main className={landing ? "portal portal--landing" : "portal portal--login"}>
       <section className="portal-intro">
@@ -19,7 +21,7 @@ export default function PortalLayout({
           <span className="portal-mark"><Zap size={21} aria-hidden="true" /></span>
           <div>
             <strong>MDMS</strong>
-            <small>Meter Data Management System</small>
+            <small>{t("Meter Data Management System")}</small>
           </div>
         </div>
         <div className="portal-copy">{intro}</div>

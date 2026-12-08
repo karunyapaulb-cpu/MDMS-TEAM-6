@@ -12,6 +12,18 @@
   background: var(--surface-muted);
 }
 
+.reading-usage-summary > div:nth-child(1) {
+  border-top: 2px solid var(--usage-chart-teal, #0ea5a0);
+}
+
+.reading-usage-summary > div:nth-child(2) {
+  border-top: 2px solid var(--dashboard-chart-violet);
+}
+
+.reading-usage-summary > div:nth-child(3) {
+  border-top: 2px solid var(--dashboard-chart-blue);
+}
+
 .reading-usage-summary dt,
 .reading-usage-note {
   color: var(--muted);

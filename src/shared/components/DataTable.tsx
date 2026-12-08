@@ -1,4 +1,5 @@
 import { useState } from "react";
+import { useTranslation } from "react-i18next";
 import type { ReactNode } from "react";
 import Loader from "./Loader";
 import EmptyState from "./EmptyState";
@@ -49,6 +50,7 @@ export default function DataTable<T>({
   selectable = false,
   onSort,
 }: Props<T>) {
+  const { t } = useTranslation();
   const [sort, setSort] = useState(-1);
   const [ascending, setAscending] = useState(true);
 
@@ -75,7 +77,7 @@ export default function DataTable<T>({
 
   return (
     <div className="table-card">
-      {title && <h3 className="table-title">{title}</h3>}
+      {title && <h3 className="table-title">{t(title)}</h3>}
       {/* Search input always remains mounted */}
 
       {(onSearch || toolbar) && (
@@ -83,8 +85,8 @@ export default function DataTable<T>({
           {onSearch && (
             <input
               type="search"
-              aria-label={searchPlaceholder}
-              placeholder={searchPlaceholder}
+              aria-label={t(searchPlaceholder)}
+              placeholder={t(searchPlaceholder)}
               value={search}
               onChange={(e) => onSearch(e.target.value)}
             />
@@ -126,7 +128,7 @@ export default function DataTable<T>({
                         }
                       }}
                     >
-                      {column.header}
+                      {t(column.header)}
 
                       {sort === i ? (ascending ? " ↑" : " ↓") : ""}
                     </button>
@@ -187,12 +189,14 @@ export default function DataTable<T>({
             disabled={loading || page <= 1}
             onClick={() => onPageChange(page - 1)}
           >
-            Previous
+            {t("Previous")}
           </button>
 
           <span>
-            Page {page} of{" "}
-            {Math.max(1, Math.ceil((total ?? rows.length) / pageSize))}
+            {t("Page {{page}} of {{total}}", {
+              page,
+              total: Math.max(1, Math.ceil((total ?? rows.length) / pageSize)),
+            })}
           </span>
 
           <button
@@ -200,7 +204,7 @@ export default function DataTable<T>({
             disabled={loading || page * pageSize >= (total ?? rows.length)}
             onClick={() => onPageChange(page + 1)}
           >
-            Next
+            {t("Next")}
           </button>
         </div>
       )}

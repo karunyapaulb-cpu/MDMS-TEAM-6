@@ -1,3 +1,4 @@
+import { useTranslation } from "react-i18next";
 import { useCallback, useState } from "react";
 
 import PageHeader from "../../../shared/components/PageHeader";
@@ -19,6 +20,7 @@ import useAuth from "../../auth/hooks/useAuth";
 import { getZoneMeters, getZoneReadings } from "../services/zoneService";
 
 export default function Reports() {
+  const { t } = useTranslation();
   const { user } = useAuth();
   const zoneId = user?.zoneId;
 
@@ -206,12 +208,12 @@ export default function Reports() {
         />
 
         <label className="form-field">
-          <span>Group chart by</span>
+          <span>{t("Group chart by")}</span>
           <select value={chartGrouping} onChange={(e) => setGrouping(e.target.value as UsageGrouping)}>
-            <option value="Hour" disabled={from !== to}>Hour</option>
-            <option value="Day">Day</option>
-            <option value="Week">Week</option>
-            <option value="Month">Month</option>
+            <option value="Hour" disabled={from !== to}>{t("Hour")}</option>
+            <option value="Day">{t("Day")}</option>
+            <option value="Week">{t("Week")}</option>
+            <option value="Month">{t("Month")}</option>
           </select>
         </label>
       </div>

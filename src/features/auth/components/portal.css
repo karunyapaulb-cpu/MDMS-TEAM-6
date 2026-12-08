@@ -362,6 +362,41 @@
   font-size: 0.82rem;
 }
 
+.portal-recovery {
+  padding: clamp(1.15rem, 3vw, 2rem);
+  border: 1px solid #d8e2f2;
+  border-radius: 1rem;
+  background: #fff;
+  box-shadow: 0 18px 48px rgb(24 49 97 / 0.09);
+}
+
+.portal-recovery-back {
+  display: inline-flex;
+  align-items: center;
+  gap: 0.45rem;
+  margin-bottom: 1rem;
+  font-size: 0.85rem;
+  font-weight: 600;
+}
+
+.portal-recovery-icon {
+  display: grid;
+  place-items: center;
+  width: 2.7rem;
+  height: 2.7rem;
+  margin-bottom: 0.8rem;
+  border-radius: 0.75rem;
+  background: linear-gradient(145deg, #e5f1ff, #ede8ff);
+  color: #315bd5;
+}
+
+.portal-recovery .portal-error {
+  padding: 0.65rem 0.75rem;
+  border: 1px solid #f3c5cd;
+  border-radius: 0.55rem;
+  background: #fff2f4;
+}
+
 .portal--landing :focus-visible {
   outline-color: #8edcff;
 }

@@ -1,3 +1,4 @@
+import { useTranslation } from "react-i18next";
 export type TimeRange = "Day" | "Week" | "Month" | "Year";
 
 interface Props {
@@ -11,6 +12,7 @@ export default function TimeRangeToggle({
   onChange,
   options = ["Day", "Week", "Month", "Year"],
 }: Props) {
+  const { t } = useTranslation();
   return (
     <div className="tabs">
       {options.map((option) => (
@@ -21,7 +23,7 @@ export default function TimeRangeToggle({
           className={value === option ? "selected" : ""}
           onClick={() => onChange(option)}
         >
-          {option}
+          {t(option)}
         </button>
       ))}
     </div>
