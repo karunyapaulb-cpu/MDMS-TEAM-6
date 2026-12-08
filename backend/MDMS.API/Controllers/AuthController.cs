@@ -156,7 +156,44 @@ public class AuthController(
                 "If the account exists, a reset email has been requested."
         });
     }
+    [AllowAnonymous]
+[HttpGet("validate-reset-token")]
+public async Task<IActionResult> ValidateResetToken(
+    [FromQuery] string token)
+{
+    if (string.IsNullOrWhiteSpace(token))
+    {
+        return BadRequest(new
+        {
+            valid = false,
+            message = "Reset token is required."
+        });
+    }
 
+    var hash = Hash(token);
+
+    var valid = await db.Users.AnyAsync(
+        u => u.ResetTokenHash == hash
+             && u.Status == "Active"
+             && u.ResetTokenExpiry != null
+             && u.ResetTokenExpiry > DateTime.UtcNow);
+
+    if (!valid)
+    {
+        return BadRequest(new
+        {
+            valid = false,
+            message =
+                "Reset link is invalid, expired or already used."
+        });
+    }
+
+    return Ok(new
+    {
+        valid = true,
+        message = "Reset token is valid."
+    });
+}
     [AllowAnonymous]
     [HttpPost("reset-password")]
     public async Task<IActionResult> ResetPassword(
@@ -185,8 +222,9 @@ public class AuthController(
 
         var updated = await db.Users
             .Where(u => u.Id == user.Id
-                && u.ResetTokenHash == hash
-                && u.ResetTokenExpiry > DateTime.UtcNow)
+    && u.Status == "Active"
+    && u.ResetTokenHash == hash
+    && u.ResetTokenExpiry > DateTime.UtcNow)
             .ExecuteUpdateAsync(s => s
                 .SetProperty(u => u.PasswordHash,
                     passwordHash)

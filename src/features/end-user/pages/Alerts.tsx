@@ -1,58 +1,140 @@
-import { useCallback, useState } from "react";
+import { useCallback, useEffect } from "react";
 
 import PageHeader from "../../../shared/components/PageHeader";
-import Tabs from "../../../shared/components/Tabs";
-import EmptyState from "../../../shared/components/EmptyState";
-import Skeleton from "../../../shared/components/Skeleton";
-import StatusBadge from "../../../shared/components/StatusBadge";
+
+import DataTable from "../../../shared/components/DataTable";
+
+import type { Column } from "../../../shared/components/DataTable";
+
+import type { Notification } from "../../../shared/types/models";
 
 import useApi from "../../../shared/hooks/useApi";
-import { getNotifications } from "../services/userService";
+
+import useTableParams from "../../../shared/hooks/useTableParams";
+
+import {
+  getInbox,
+  markNotificationRead,
+  markAllNotificationsRead,
+} from "../../../services/notificationService";
 
 export default function Alerts() {
-  const [tab, setTab] = useState("All");
+  const {
+    search,
+    status,
+    page,
+    sortBy,
+    sortDirection,
+    setSearch,
+    setStatus,
+    setPage,
+    setSort,
+  } = useTableParams("timestamp", "desc");
 
-  const { data, loading, error } = useApi(
-    useCallback(() => getNotifications(tab === "Unread"), [tab]),
+  const inbox = useApi(
+    useCallback(
+      () =>
+        getInbox({
+          search,
+          status,
+          page,
+          pageSize: 10,
+          sortBy,
+          sortDirection,
+        }),
+      [search, status, page, sortBy, sortDirection],
+    ),
   );
 
-  return (
-    <>
-      <PageHeader
-        title="Alerts & Notifications"
-        subtitle="Stay updated with your electricity account"
-      />
+  const { refetch } = inbox;
 
-      <Tabs tabs={["All", "Unread"]} active={tab} onChange={setTab} />
+  useEffect(() => {
+    window.addEventListener("mdms-notifications-changed", refetch);
 
-      <br />
+    return () => {
+      window.removeEventListener("mdms-notifications-changed", refetch);
+    };
+  }, [refetch]);
 
-      {loading ? (
-        <Skeleton />
-      ) : error ? (
-        <p>{error}</p>
-      ) : !data?.length ? (
-        <EmptyState message="No notifications available" />
-      ) : (
-        data.map((notification) => (
-          <article
-            key={notification.id}
-            className={`notification ${notification.isRead ? "" : "unread"}`}
+  const columns: Column<Notification>[] = [
+    {
+      header: "Type",
+      sortKey: "type",
+      render: (item) => item.type,
+    },
+    {
+      header: "Message",
+      sortKey: "message",
+      render: (item) => item.message,
+    },
+    {
+      header: "Date",
+      sortKey: "timestamp",
+      render: (item) => new Date(item.timestamp).toLocaleString(),
+    },
+    {
+      header: "Status",
+      sortKey: "status",
+      render: (item) => (item.isRead ? "Read" : "Unread"),
+    },
+    {
+      header: "Actions",
+      render: (item) =>
+        !item.isRead && (
+          <button
+            onClick={async () => {
+              try {
+                await markNotificationRead(item.id);
+              } catch {
+                window.alert("Unable to mark notification as read.");
+              }
+            }}
           >
-            <div className="page-header">
-              <strong>{notification.type}</strong>
+            Mark as read
+          </button>
+        ),
+    },
+  ];
 
-              {!notification.isRead && <StatusBadge status="Unread" />}
-            </div>
+  return (
+    <section>
+      <PageHeader title="Alerts & Notifications" />
 
-            <p>{notification.message}</p>
+      <div className="toolbar">
+        <select aria-label="Notification status" value={status} onChange={(e) => setStatus(e.target.value)}>
+          <option value="">All statuses</option>
+          <option value="Read">Read</option>
+          <option value="Unread">Unread</option>
+        </select>
 
-            <small>
-              {new Date(notification.timestamp).toLocaleString("en-IN")}
-            </small>
-          </article>
-        ))
-      )}
-    </>
+        <button
+          type="button"
+          onClick={async () => {
+            try {
+              await markAllNotificationsRead();
+            } catch {
+              window.alert("Unable to update notifications.");
+            }
+          }}
+        >
+          Mark all as read
+        </button>
+        <span className="toolbar-count">Unread: {inbox.data?.unreadCount ?? 0}</span>
+      </div>
+
+      <DataTable
+        rows={inbox.data?.items ?? []}
+        columns={columns}
+        rowKey={(item) => item.id}
+        loading={inbox.loading}
+        total={inbox.data?.total ?? 0}
+        page={inbox.data?.page ?? page}
+        pageSize={10}
+        onPageChange={setPage}
+        search={search}
+        onSearch={setSearch}
+        onSort={setSort}
+      />
+    </section>
   );
 }

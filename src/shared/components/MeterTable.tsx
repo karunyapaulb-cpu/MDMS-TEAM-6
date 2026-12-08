@@ -1,13 +1,19 @@
 import { useCallback, useState } from "react";
 import { Link } from "react-router-dom";
 
-import DataTable from "./DataTable";
-import type { Column } from "./DataTable";
-import StatusBadge from "./StatusBadge";
-import Modal from "./Modal";
-
+import useTableParams from "../hooks/useTableParams";
 import useApi from "../hooks/useApi";
 import apiError from "../utils/apiError";
+
+import DataTable from "./DataTable";
+import type { Column } from "./DataTable";
+import { exportMeters } from "../../services/exportService";
+import StatusBadge from "./StatusBadge";
+import Modal from "./Modal";
+import MeterImport from "./MeterImport";
+import Input from "./Input";
+import Select from "./Select";
+import { useTranslation } from "react-i18next";
 
 import {
   getMeters,
@@ -36,6 +42,8 @@ const emptyForm: MeterRequest = {
   tariffCategory: "Domestic",
 };
 
+const pageSize = 10;
+
 export default function MeterTable({
   zoneId,
   userId,
@@ -43,15 +51,27 @@ export default function MeterTable({
   allowAdd = false,
   initialAdd = false,
 }: Props) {
-  const [search, setSearch] = useState("");
-  const [status, setStatus] = useState("");
-  const [page, setPage] = useState(1);
+  // Server-side table parameters
 
-  const [sortBy, setSortBy] = useState("id");
+  const {
+    search,
+    status,
+    page,
+    sortBy,
+    sortDirection,
+    setSearch,
+    setStatus,
+    setPage,
+    setSort,
+  } = useTableParams();
 
-  const [sortDirection, setSortDirection] = useState<"asc" | "desc">("asc");
+  // Modal and form states
 
-  const [formOpen, setFormOpen] = useState(initialAdd && allowAdd);
+  const [importOpen, setImportOpen] = useState(false);
+
+  const [formOpen, setFormOpen] = useState(
+    initialAdd && allowAdd && !enterprise,
+  );
 
   const [editing, setEditing] = useState<Meter | null>(null);
 
@@ -61,15 +81,20 @@ export default function MeterTable({
 
   const [saving, setSaving] = useState(false);
 
+  const [exporting, setExporting] = useState(false);
+
   const [message, setMessage] = useState("");
+
   const [error, setError] = useState("");
+  const { t } = useTranslation();
+  const duplicateNumber = /meter number.*already exists/i.test(error);
 
   const [confirmation, setConfirmation] = useState<{
     message: string;
     action: () => Promise<unknown>;
   } | null>(null);
 
-  const pageSize = 10;
+  // Fetch meters
 
   const meters = useApi(
     useCallback(
@@ -88,6 +113,8 @@ export default function MeterTable({
     ),
   );
 
+  // Fetch customers belonging to the meter's zone
+
   const ownerZone = editing?.zoneId ?? zoneId;
 
   const customers = useApi(
@@ -103,16 +130,21 @@ export default function MeterTable({
 
   const rows = meters.data?.items ?? [];
 
-  const activeCustomers = (customers.data ?? []).filter(
-    (customer) => customer.status === "Active",
-  );
+  const activeCustomers = customers.loading
+    ? []
+    : (customers.data ?? []).filter((customer) => customer.status === "Active");
+
+  // Open Add Meter form
 
   function openAdd() {
     setEditing(null);
-    setForm(emptyForm);
+    setForm({ ...emptyForm });
     setError("");
+    setMessage("");
     setFormOpen(true);
   }
+
+  // Open Edit Meter form
 
   function openEdit(meter: Meter) {
     setEditing(meter);
@@ -125,11 +157,16 @@ export default function MeterTable({
     });
 
     setError("");
+    setMessage("");
     setFormOpen(true);
   }
 
+  // Create or update meter
+
   async function saveMeter(event: React.FormEvent<HTMLFormElement>) {
     event.preventDefault();
+
+    if (saving || customers.loading) return;
 
     setSaving(true);
     setError("");
@@ -144,6 +181,8 @@ export default function MeterTable({
         await createMeter(form);
 
         setMessage("Meter created successfully.");
+
+        setPage(1);
       }
 
       setFormOpen(false);
@@ -158,30 +197,44 @@ export default function MeterTable({
     }
   }
 
+  // Activate or deactivate individual meter
+
   function changeStatus(meter: Meter) {
+    if (saving || meters.loading) return;
+
     const nextStatus = meter.status === "Active" ? "Deactivated" : "Active";
 
     setError("");
+    setMessage("");
 
     setConfirmation({
-      message: `Change ${meter.meterNumber} ` + `to ${nextStatus}?`,
+      message: `Change ${meter.meterNumber} to ${nextStatus}?`,
 
       action: () => updateMeterStatus(meter.id, nextStatus),
     });
   }
 
+  // Bulk deactivate selected meters
+
   function bulkDeactivate() {
-    if (selected.length === 0) return;
+    if (selected.length === 0 || saving || meters.loading) {
+      return;
+    }
+
+    setError("");
+    setMessage("");
 
     setConfirmation({
-      message: `Deactivate ${selected.length} ` + "selected meters?",
+      message: `Deactivate ${selected.length} selected meters?`,
 
       action: () => bulkDeactivateMeters(selected),
     });
   }
 
+  // Confirm meter status change
+
   async function confirmAction() {
-    if (!confirmation) return;
+    if (!confirmation || saving) return;
 
     setSaving(true);
     setError("");
@@ -203,6 +256,8 @@ export default function MeterTable({
     }
   }
 
+  // Select or deselect a meter
+
   function toggleSelected(id: number) {
     setSelected((previous) =>
       previous.includes(id)
@@ -210,6 +265,45 @@ export default function MeterTable({
         : [...previous, id],
     );
   }
+
+  // Open CSV import modal
+
+  function openImport() {
+    setError("");
+    setMessage("");
+    setImportOpen(true);
+  }
+
+  // Handle successful CSV import
+
+  function handleImported(importMessage: string) {
+    setMessage(importMessage);
+    setError("");
+    setSelected([]);
+    setImportOpen(false);
+    setPage(1);
+
+    meters.refetch();
+  }
+
+  async function handleExport() {
+    if (exporting) return;
+
+    setExporting(true);
+    setError("");
+    setMessage("");
+
+    try {
+      await exportMeters(search, status);
+
+      setMessage("Meters exported successfully.");
+    } catch (err) {
+      setError(apiError(err));
+    } finally {
+      setExporting(false);
+    }
+  }
+  // DataTable columns
 
   const columns: Column<Meter>[] = [
     ...(!enterprise && allowAdd
@@ -220,7 +314,7 @@ export default function MeterTable({
               <input
                 type="checkbox"
                 checked={selected.includes(meter.id)}
-                disabled={meter.status !== "Active"}
+                disabled={meter.status !== "Active" || meters.loading || saving}
                 onChange={() => toggleSelected(meter.id)}
               />
             ),
@@ -231,6 +325,7 @@ export default function MeterTable({
     {
       header: "Meter Number",
       sortKey: "meterNumber",
+
       render: (meter) => (
         <Link
           to={
@@ -268,13 +363,22 @@ export default function MeterTable({
 
     {
       header: "Actions",
+
       render: (meter) => (
-        <div>
-          <button type="button" onClick={() => openEdit(meter)}>
+        <div className="table-actions">
+          <button
+            type="button"
+            disabled={saving || meters.loading}
+            onClick={() => openEdit(meter)}
+          >
             Edit
           </button>
 
-          <button type="button" onClick={() => changeStatus(meter)}>
+          <button
+            type="button"
+            disabled={saving || meters.loading}
+            onClick={() => changeStatus(meter)}
+          >
             {meter.status === "Active" ? "Deactivate" : "Activate"}
           </button>
         </div>
@@ -284,16 +388,21 @@ export default function MeterTable({
 
   return (
     <section>
+      {/* Success and error messages */}
+
       {message && <p role="status">{message}</p>}
 
-      {error && <p role="alert">{error}</p>}
+      {error && !formOpen && !confirmation && <p role="alert">{error}</p>}
+
+      {meters.error && <p role="alert">{meters.error}</p>}
+
+      {/* Toolbar */}
 
       <div className="toolbar">
         <select
           value={status}
           onChange={(event) => {
             setStatus(event.target.value);
-            setPage(1);
             setSelected([]);
           }}
         >
@@ -304,14 +413,34 @@ export default function MeterTable({
 
         {allowAdd && !enterprise && (
           <>
-            <button onClick={openAdd}>Add Meter</button>
+            <button type="button" disabled={saving} onClick={openAdd}>
+              Add Meter
+            </button>
 
-            <button disabled={selected.length === 0} onClick={bulkDeactivate}>
+            <button type="button" disabled={saving} onClick={openImport}>
+              Import CSV
+            </button>
+
+            <button
+              type="button"
+              disabled={exporting || saving || meters.loading}
+              onClick={handleExport}
+            >
+              {exporting ? "Exporting..." : "Export CSV"}
+            </button>
+
+            <button
+              type="button"
+              disabled={selected.length === 0 || saving || meters.loading}
+              onClick={bulkDeactivate}
+            >
               Deactivate Selected ({selected.length})
             </button>
           </>
         )}
       </div>
+
+      {/* Server-side DataTable */}
 
       <DataTable
         rows={rows}
@@ -319,7 +448,7 @@ export default function MeterTable({
         rowKey={(meter) => meter.id}
         loading={meters.loading}
         total={meters.data?.total ?? 0}
-        page={page}
+        page={meters.data?.page ?? page}
         pageSize={pageSize}
         onPageChange={(nextPage) => {
           setPage(nextPage);
@@ -328,118 +457,139 @@ export default function MeterTable({
         search={search}
         onSearch={(value) => {
           setSearch(value);
-          setPage(1);
           setSelected([]);
         }}
         onSort={(key, direction) => {
-          setSortBy(key);
-          setSortDirection(direction);
-          setPage(1);
+          setSort(key, direction);
+          setSelected([]);
         }}
       />
 
-      {meters.error && <p>{meters.error}</p>}
+      {/* Add / Edit Meter Modal */}
 
       <Modal
         open={formOpen}
         title={editing ? "Edit Meter" : "Add Meter"}
         onClose={() => {
-          if (!saving) setFormOpen(false);
+          if (!saving) {
+            setFormOpen(false);
+            setError("");
+            setEditing(null);
+          }
         }}
       >
-        <form onSubmit={saveMeter}>
-          {error && <p role="alert">{error}</p>}
+        <form className="record-form" onSubmit={saveMeter}>
+          <div className="record-form-fields">
+            <Input
+              label="Meter Number"
+              required
+              maxLength={100}
+              disabled={saving}
+              value={form.meterNumber}
+              aria-invalid={duplicateNumber}
+              aria-describedby={duplicateNumber ? "meter-form-error" : undefined}
+              onChange={(event) => {
+                setForm({ ...form, meterNumber: event.target.value });
+                if (duplicateNumber) setError("");
+              }}
+            />
 
-          <label>Meter Number</label>
+            <label className="form-field">
+              <span>{t("Customer")}</span>
+              <select
+                required
+                disabled={saving || customers.loading}
+                value={form.userId || ""}
+                onChange={(event) => setForm({ ...form, userId: Number(event.target.value) })}
+              >
+                <option value="">
+                  {t(customers.loading ? "Loading customers..." : "Select Customer")}
+                </option>
+                {activeCustomers.map((customer) => (
+                  <option key={customer.id} value={customer.id}>{customer.name}</option>
+                ))}
+              </select>
+            </label>
 
-          <input
-            required
-            maxLength={100}
-            value={form.meterNumber}
-            onChange={(event) =>
-              setForm({
-                ...form,
-                meterNumber: event.target.value,
-              })
-            }
-          />
+            <Input
+              label="Address"
+              required
+              maxLength={300}
+              disabled={saving}
+              value={form.address}
+              onChange={(event) => setForm({ ...form, address: event.target.value })}
+            />
 
-          <label>Customer</label>
+            <Select
+              label="Tariff Category"
+              disabled={saving}
+              value={form.tariffCategory}
+              options={["Domestic", "Commercial", "Industrial"].map((category) => ({
+                value: category,
+                label: category,
+              }))}
+              onChange={(event) => setForm({ ...form, tariffCategory: event.target.value })}
+            />
+          </div>
 
-          <select
-            required
-            value={form.userId || ""}
-            onChange={(event) =>
-              setForm({
-                ...form,
-                userId: Number(event.target.value),
-              })
-            }
-          >
-            <option value="">Select Customer</option>
+          {(error || customers.error) && (
+            <p id="meter-form-error" className="record-form-error" role="alert">
+              {t(error || customers.error)}
+            </p>
+          )}
 
-            {activeCustomers.map((customer) => (
-              <option key={customer.id} value={customer.id}>
-                {customer.name}
-              </option>
-            ))}
-          </select>
-
-          <label>Address</label>
-
-          <input
-            required
-            maxLength={300}
-            value={form.address}
-            onChange={(event) =>
-              setForm({
-                ...form,
-                address: event.target.value,
-              })
-            }
-          />
-
-          <label>Tariff Category</label>
-
-          <select
-            value={form.tariffCategory}
-            onChange={(event) =>
-              setForm({
-                ...form,
-                tariffCategory: event.target.value,
-              })
-            }
-          >
-            <option>Domestic</option>
-            <option>Commercial</option>
-            <option>Industrial</option>
-          </select>
-
-          <button type="submit" disabled={saving || customers.loading}>
-            {saving ? "Saving..." : "Save Meter"}
-          </button>
+          <div className="record-form-actions">
+            <button
+              type="submit"
+              disabled={saving || customers.loading || !!customers.error || form.userId === 0}
+            >
+              {t(saving ? "Saving..." : "Save Meter")}
+            </button>
+          </div>
         </form>
       </Modal>
+
+      {/* Status Confirmation Modal */}
 
       <Modal
         open={confirmation !== null}
         title="Confirm Action"
         onClose={() => {
-          if (!saving) setConfirmation(null);
+          if (!saving) {
+            setConfirmation(null);
+            setError("");
+          }
         }}
       >
         <p>{confirmation?.message}</p>
 
         {error && <p role="alert">{error}</p>}
 
-        <button disabled={saving} onClick={() => setConfirmation(null)}>
+        <button
+          type="button"
+          disabled={saving}
+          onClick={() => {
+            setConfirmation(null);
+            setError("");
+          }}
+        >
           Cancel
         </button>
 
-        <button disabled={saving} onClick={confirmAction}>
+        <button type="button" disabled={saving} onClick={confirmAction}>
           {saving ? "Saving..." : "Confirm"}
         </button>
       </Modal>
+
+      {/* CSV Import Modal */}
+
+      {allowAdd && !enterprise && (
+        <MeterImport
+          open={importOpen}
+          onClose={() => setImportOpen(false)}
+          onImported={handleImported}
+        />
+      )}
     </section>
   );
 }

@@ -1,3 +1,4 @@
+import { useTranslation } from "react-i18next";
 import type { ReactNode } from "react";
 
 interface Props {
@@ -8,6 +9,7 @@ interface Props {
 }
 
 export default function Modal({ open, title, onClose, children }: Props) {
+  const { t } = useTranslation();
   if (!open) return null;
 
   return (
@@ -16,11 +18,11 @@ export default function Modal({ open, title, onClose, children }: Props) {
         className="modal"
         role="dialog"
         aria-modal="true"
-        aria-label={title}
+        aria-label={t(title)}
       >
         <div className="page-header">
-          <h2>{title}</h2>
-          <button onClick={onClose}>Close</button>
+          <h2>{t(title)}</h2>
+          <button type="button" onClick={onClose}>{t("Close")}</button>
         </div>
         {children}
       </section>

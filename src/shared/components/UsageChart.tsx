@@ -1,3 +1,5 @@
+import { useId } from "react";
+import { useTranslation } from "react-i18next";
 import {
   ResponsiveContainer,
   LineChart,
@@ -28,40 +30,56 @@ export default function UsageChart({
   currentLabel = "Current consumption",
   previousLabel = "Previous consumption",
 }: Props) {
+  const { t } = useTranslation();
+  const fillId = useId();
+
   if (!data.length) {
     return <p>No chart data available.</p>;
   }
 
   return (
-    <div style={{ width: "100%", height: 320 }}>
+    <div className="workspace-chart">
       <ResponsiveContainer width="100%" height="100%">
         {type === "bar" ? (
           <BarChart data={data}>
-            <CartesianGrid strokeDasharray="3 3" />
-            <XAxis dataKey="label" />
-            <YAxis />
-            <Tooltip />
-            <Legend />
+            <defs>
+              <linearGradient id={fillId} x1="0" y1="0" x2="0" y2="1">
+                <stop offset="0%" stopColor="var(--dashboard-chart-blue)" />
+                <stop offset="100%" stopColor="var(--dashboard-chart-violet)" />
+              </linearGradient>
+            </defs>
+            <CartesianGrid strokeDasharray="3 3" vertical={false} />
+            <XAxis dataKey="label" height={25} minTickGap={12} />
+            <YAxis width={48} />
+            <Tooltip cursor={{ fill: "var(--surface-hover)" }} />
+            {compare && <Legend iconSize={9} />}
 
-            <Bar dataKey="current" name={currentLabel} fill="#2563eb" />
+            <Bar
+              dataKey="current"
+              name={t(currentLabel)}
+              fill={`url(#${fillId})`}
+              legendType="square"
+              radius={[4, 4, 0, 0]}
+              maxBarSize={42}
+            />
 
             {compare && (
-              <Bar dataKey="previous" name={previousLabel} fill="#14b8a6" />
+              <Bar dataKey="previous" name={t(previousLabel)} fill="#0e9f95" radius={[4, 4, 0, 0]} maxBarSize={42} />
             )}
           </BarChart>
         ) : (
           <LineChart data={data}>
             <CartesianGrid strokeDasharray="3 3" />
-            <XAxis dataKey="label" />
-            <YAxis />
+            <XAxis dataKey="label" height={25} minTickGap={12} />
+            <YAxis width={48} />
             <Tooltip />
-            <Legend />
+            <Legend iconSize={9} />
 
             <Line
               type="monotone"
               dataKey="current"
-              name={currentLabel}
-              stroke="#2563eb"
+              name={t(currentLabel)}
+              stroke="var(--dashboard-chart-blue)"
               strokeWidth={3}
             />
 
@@ -69,8 +87,8 @@ export default function UsageChart({
               <Line
                 type="monotone"
                 dataKey="previous"
-                name={previousLabel}
-                stroke="#14b8a6"
+                name={t(previousLabel)}
+                stroke="#0e9f95"
                 strokeWidth={2}
                 strokeDasharray="5 5"
               />

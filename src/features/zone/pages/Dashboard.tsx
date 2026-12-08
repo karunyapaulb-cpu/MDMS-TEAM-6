@@ -1,14 +1,16 @@
 import { useCallback, useState } from "react";
+import { Activity, Bell, Gauge, Zap } from "lucide-react";
 import { Link } from "react-router-dom";
 
 import PageHeader from "../../../shared/components/PageHeader";
 import StatCard from "../../../shared/components/StatCard";
 import ChartCard from "../../../shared/components/ChartCard";
-import UsageChart from "../../../shared/components/UsageChart";
+
 import TimeRangeToggle from "../../../shared/components/TimeRangeToggle";
 import Skeleton from "../../../shared/components/Skeleton";
 import useAuth from "../../auth/hooks/useAuth";
 import type { TimeRange } from "../../../shared/components/TimeRangeToggle";
+import CalculatedUsageChart from "../../../shared/components/CalculatedUsageChart";
 
 import useApi from "../../../shared/hooks/useApi";
 
@@ -38,19 +40,21 @@ export default function Dashboard() {
       <PageHeader title="Zone dashboard" subtitle={`Zone: ${data.zone}`} />
 
       <div className="stats-grid">
-        <StatCard label="Active meters" value={data.activeMeters} />
+        <StatCard label="Active meters" value={data.activeMeters} icon={<Gauge size={16} aria-hidden="true" />} />
 
         <StatCard
           label="Average usage"
           value={`${data.averageUsage} kWh`}
           hint={`${data.usageChange}% change from previous period`}
+          icon={<Activity size={16} aria-hidden="true" />}
         />
 
-        <StatCard label="Pending alerts" value={data.pendingAlerts} />
+        <StatCard label="Pending alerts" value={data.pendingAlerts} icon={<Bell size={16} aria-hidden="true" />} />
       </div>
 
       <ChartCard
         title="Zone consumption"
+        icon={<Zap size={17} aria-hidden="true" />}
         actions={
           <TimeRangeToggle
             value={range}
@@ -64,7 +68,7 @@ export default function Dashboard() {
         ) : chart.error ? (
           <p>{chart.error}</p>
         ) : (
-          <UsageChart data={chart.data ?? []} />
+          <CalculatedUsageChart range={range} zoneId={user?.zoneId ?? undefined} />
         )}
       </ChartCard>
 

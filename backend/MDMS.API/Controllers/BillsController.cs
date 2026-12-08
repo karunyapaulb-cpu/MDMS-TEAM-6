@@ -16,30 +16,61 @@ public class BillsController(
 {
     [HttpGet]
     public async Task<IActionResult> GetBills(
-        int userId,
+        int? userId,
         string? status,
+        string? search,
         int page = 1,
-        int pageSize = 10)
+        int pageSize = 10,
+        string sortBy = "month",
+        string sortDirection = "desc")
     {
-        page = Math.Max(1, page);
-        pageSize = Math.Clamp(pageSize, 1, 100);
-        userId=current.UserId;
+        userId = current.UserId;
 
         var query = db.Bills
-            .Where(x => x.UserId == userId);
+            .AsNoTracking()
+            .Where(b => b.UserId == userId);
 
-        if (!string.IsNullOrEmpty(status))
-            query = query.Where(x => x.Status == status);
+        if (!string.IsNullOrWhiteSpace(status))
+        {
+            query = query.Where(
+                b => b.Status == status);
+        }
 
-        int total = await query.CountAsync();
+        if (!string.IsNullOrWhiteSpace(search))
+        {
+            query = query.Where(b =>
+                b.Month.ToString().Contains(search) ||
+                b.Status.Contains(search));
+        }
 
-        var items = await query
-            .OrderByDescending(x => x.Month)
-            .Skip((page - 1) * pageSize)
-            .Take(pageSize)
-            .ToListAsync();
+        var descending =
+            sortDirection == "desc";
 
-        return Ok(new { items, total, page, pageSize });
+        var sorted = sortBy switch
+        {
+            "amount" => descending
+                ? query.OrderByDescending(b => b.Amount)
+                : query.OrderBy(b => b.Amount),
+
+            "dueDate" => descending
+                ? query.OrderByDescending(b => b.DueDate)
+                : query.OrderBy(b => b.DueDate),
+
+            "status" => descending
+                ? query.OrderByDescending(b => b.Status)
+                : query.OrderBy(b => b.Status),
+
+            _ => descending
+                ? query.OrderByDescending(b => b.Month)
+                : query.OrderBy(b => b.Month)
+        };
+
+        return Ok(
+            await sorted
+                .ThenBy(b => b.Id)
+                .ToPagedResultAsync(
+                    page,
+                    pageSize));
     }
 
     [HttpGet("{id:int}")]

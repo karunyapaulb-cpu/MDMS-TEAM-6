@@ -2,21 +2,21 @@ import { useCallback, useState } from "react";
 import { Link } from "react-router-dom";
 
 import PageHeader from "../../../shared/components/PageHeader";
-
 import DataTable from "../../../shared/components/DataTable";
-
 import type { Column } from "../../../shared/components/DataTable";
 
 import StatusBadge from "../../../shared/components/StatusBadge";
 import Modal from "../../../shared/components/Modal";
 
 import useApi from "../../../shared/hooks/useApi";
+import useTableParams from "../../../shared/hooks/useTableParams";
 import apiError from "../../../shared/utils/apiError";
 
 import ZoneForm from "../components/ZoneForm";
 
+import { getPagedZones } from "../../../services/tableService";
+
 import {
-  getZones,
   createZone,
   updateZone,
   getZoneImpact,
@@ -42,12 +42,24 @@ const emptyForm: CreateZoneRequest = {
   adminPhone: "",
 };
 
+const pageSize = 10;
+
 export default function Zones() {
-  const [search, setSearch] = useState("");
+  // Server-side table parameters
 
-  const [status, setStatus] = useState("");
+  const {
+    search,
+    status,
+    page,
+    sortBy,
+    sortDirection,
+    setSearch,
+    setStatus,
+    setPage,
+    setSort,
+  } = useTableParams();
 
-  const [page, setPage] = useState(1);
+  // Form states
 
   const [formOpen, setFormOpen] = useState(false);
 
@@ -63,30 +75,34 @@ export default function Zones() {
 
   const [impactLoading, setImpactLoading] = useState(false);
 
+  // Status confirmation state
+
   const [confirmation, setConfirmation] = useState<{
     zone: Zone;
     nextStatus: "Active" | "Deactivated";
     impact?: ZoneImpact;
   } | null>(null);
 
-  const zones = useApi(useCallback(() => getZones(), []));
+  // Fetch paginated zones from backend
 
-  const pageSize = 10;
+  const zones = useApi(
+    useCallback(
+      () =>
+        getPagedZones({
+          search,
+          status,
+          page,
+          pageSize,
+          sortBy,
+          sortDirection,
+        }),
+      [search, status, page, sortBy, sortDirection],
+    ),
+  );
 
-  const filteredZones = (zones.data ?? []).filter((zone) => {
-    const value = search.trim().toLowerCase();
+  const rows = zones.data?.items ?? [];
 
-    const matchesSearch =
-      zone.name.toLowerCase().includes(value) ||
-      zone.location.toLowerCase().includes(value) ||
-      zone.pincode.includes(value);
-
-    const matchesStatus = !status || zone.status === status;
-
-    return matchesSearch && matchesStatus;
-  });
-
-  const rows = filteredZones.slice((page - 1) * pageSize, page * pageSize);
+  // Open Add Zone form
 
   function openAdd() {
     setEditing(null);
@@ -95,6 +111,8 @@ export default function Zones() {
     setMessage("");
     setFormOpen(true);
   }
+
+  // Open Edit Zone form
 
   function openEdit(zone: Zone) {
     setEditing(zone);
@@ -113,6 +131,8 @@ export default function Zones() {
     setMessage("");
     setFormOpen(true);
   }
+
+  // Create or update zone
 
   async function saveZone() {
     if (saving) return;
@@ -137,11 +157,12 @@ export default function Zones() {
         const response = await createZone(form);
 
         setMessage(response.data.message ?? "Zone created successfully.");
+
+        setPage(1);
       }
 
       setFormOpen(false);
       setEditing(null);
-      setPage(1);
 
       zones.refetch();
     } catch (err) {
@@ -151,7 +172,11 @@ export default function Zones() {
     }
   }
 
+  // Check impact before changing zone status
+
   async function changeStatus(zone: Zone) {
+    if (saving || impactLoading) return;
+
     setError("");
     setMessage("");
 
@@ -181,11 +206,14 @@ export default function Zones() {
     }
   }
 
+  // Confirm activation or deactivation
+
   async function confirmStatus() {
     if (!confirmation || saving) return;
 
     setSaving(true);
     setError("");
+    setMessage("");
 
     try {
       const response = await updateZoneStatus(
@@ -205,11 +233,12 @@ export default function Zones() {
     }
   }
 
+  // Table columns
+
   const columns: Column<Zone>[] = [
     {
       header: "Zone Name",
-      sortValue: (zone) => zone.name,
-
+      sortKey: "name",
       render: (zone) => (
         <Link to={`/enterprise/zones/${zone.id}`}>{zone.name}</Link>
       ),
@@ -217,24 +246,25 @@ export default function Zones() {
 
     {
       header: "Location",
-      sortValue: (zone) => zone.location,
+      sortKey: "location",
       render: (zone) => zone.location,
     },
 
     {
       header: "Pincode",
+      sortKey: "pincode",
       render: (zone) => zone.pincode,
     },
 
     {
       header: "Administrator",
-      sortValue: (zone) => zone.admin,
+      sortKey: "admin",
       render: (zone) => zone.admin,
     },
 
     {
       header: "Total Meters",
-      sortValue: (zone) => zone.totalMeters,
+      sortKey: "totalMeters",
       render: (zone) => zone.totalMeters,
     },
 
@@ -250,6 +280,7 @@ export default function Zones() {
 
     {
       header: "Status",
+      sortKey: "status",
       render: (zone) => <StatusBadge status={zone.status} />,
     },
 
@@ -284,20 +315,20 @@ export default function Zones() {
         subtitle="Manage zones and administrators"
       />
 
+      {/* Success and error messages */}
+
       {message && <p role="status">{message}</p>}
 
       {error && <p role="alert">{error}</p>}
 
       {zones.error && <p role="alert">{zones.error}</p>}
 
+      {impactLoading && <p>Checking affected meters and users...</p>}
+
+      {/* Filters and Add Zone button */}
+
       <div className="toolbar">
-        <select
-          value={status}
-          onChange={(e) => {
-            setStatus(e.target.value);
-            setPage(1);
-          }}
-        >
+        <select value={status} onChange={(e) => setStatus(e.target.value)}>
           <option value="">All statuses</option>
 
           <option value="Active">Active</option>
@@ -305,32 +336,41 @@ export default function Zones() {
           <option value="Deactivated">Deactivated</option>
         </select>
 
-        <button type="button" onClick={openAdd}>
+        <button
+          type="button"
+          disabled={saving || impactLoading}
+          onClick={openAdd}
+        >
           Add Zone
         </button>
       </div>
+
+      {/* Server-side DataTable */}
 
       <DataTable
         rows={rows}
         columns={columns}
         rowKey={(zone) => zone.id}
         loading={zones.loading}
-        total={filteredZones.length}
-        page={page}
+        total={zones.data?.total ?? 0}
+        page={zones.data?.page ?? page}
         pageSize={pageSize}
         onPageChange={setPage}
         search={search}
-        onSearch={(value) => {
-          setSearch(value);
-          setPage(1);
-        }}
+        onSearch={setSearch}
+        onSort={setSort}
       />
+
+      {/* Add / Edit Zone Modal */}
 
       <Modal
         open={formOpen}
         title={editing ? "Edit Zone" : "Add Zone"}
         onClose={() => {
-          if (!saving) setFormOpen(false);
+          if (!saving) {
+            setFormOpen(false);
+            setError("");
+          }
         }}
       >
         <ZoneForm
@@ -343,11 +383,16 @@ export default function Zones() {
         />
       </Modal>
 
+      {/* Status Confirmation Modal */}
+
       <Modal
         open={confirmation !== null}
         title="Confirm Zone Status"
         onClose={() => {
-          if (!saving) setConfirmation(null);
+          if (!saving) {
+            setConfirmation(null);
+            setError("");
+          }
         }}
       >
         <p>
@@ -385,7 +430,10 @@ export default function Zones() {
         <button
           type="button"
           disabled={saving}
-          onClick={() => setConfirmation(null)}
+          onClick={() => {
+            setConfirmation(null);
+            setError("");
+          }}
         >
           Cancel
         </button>

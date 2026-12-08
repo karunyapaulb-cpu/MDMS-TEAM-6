@@ -1,4 +1,5 @@
 import { useState } from "react";
+import { useTranslation } from "react-i18next";
 import type { ReactNode } from "react";
 import Loader from "./Loader";
 import EmptyState from "./EmptyState";
@@ -11,6 +12,10 @@ export interface Column<T> {
 }
 
 interface Props<T> {
+  title?: string;
+  toolbar?: ReactNode;
+  searchPlaceholder?: string;
+  rowCountLabel?: string;
   rows: T[];
   columns: Column<T>[];
   rowKey: (row: T) => string | number;
@@ -27,6 +32,10 @@ interface Props<T> {
 }
 
 export default function DataTable<T>({
+  title,
+  toolbar,
+  searchPlaceholder = "Search...",
+  rowCountLabel,
   rows,
   columns,
   rowKey,
@@ -41,6 +50,7 @@ export default function DataTable<T>({
   selectable = false,
   onSort,
 }: Props<T>) {
+  const { t } = useTranslation();
   const [sort, setSort] = useState(-1);
   const [ascending, setAscending] = useState(true);
 
@@ -67,14 +77,22 @@ export default function DataTable<T>({
 
   return (
     <div className="table-card">
+      {title && <h3 className="table-title">{t(title)}</h3>}
       {/* Search input always remains mounted */}
 
-      {onSearch && (
-        <input
-          placeholder="Search..."
-          value={search}
-          onChange={(e) => onSearch(e.target.value)}
-        />
+      {(onSearch || toolbar) && (
+        <div className="table-toolbar">
+          {onSearch && (
+            <input
+              type="search"
+              aria-label={t(searchPlaceholder)}
+              placeholder={t(searchPlaceholder)}
+              value={search}
+              onChange={(e) => onSearch(e.target.value)}
+            />
+          )}
+          {toolbar}
+        </div>
       )}
 
       {/* Loading applies only to table content */}
@@ -84,7 +102,7 @@ export default function DataTable<T>({
       ) : rows.length === 0 ? (
         <EmptyState />
       ) : (
-        <div className="table-scroll">
+        <div className="table-scroll" role="region" aria-label={title ?? "Table results"} tabIndex={0}>
           <table>
             <thead>
               <tr>
@@ -110,7 +128,7 @@ export default function DataTable<T>({
                         }
                       }}
                     >
-                      {column.header}
+                      {t(column.header)}
 
                       {sort === i ? (ascending ? " ↑" : " ↓") : ""}
                     </button>
@@ -159,17 +177,26 @@ export default function DataTable<T>({
 
       {onPageChange && (
         <div className="pagination">
+          {rowCountLabel && (
+            <span className="pagination-count">
+              {rows.length > 0
+                ? `Showing ${(page - 1) * pageSize + 1}–${(page - 1) * pageSize + rows.length} of ${total ?? rows.length} ${rowCountLabel}`
+                : `0 ${rowCountLabel}`}
+            </span>
+          )}
           <button
             type="button"
             disabled={loading || page <= 1}
             onClick={() => onPageChange(page - 1)}
           >
-            Previous
+            {t("Previous")}
           </button>
 
           <span>
-            Page {page} of{" "}
-            {Math.max(1, Math.ceil((total ?? rows.length) / pageSize))}
+            {t("Page {{page}} of {{total}}", {
+              page,
+              total: Math.max(1, Math.ceil((total ?? rows.length) / pageSize)),
+            })}
           </span>
 
           <button
@@ -177,7 +204,7 @@ export default function DataTable<T>({
             disabled={loading || page * pageSize >= (total ?? rows.length)}
             onClick={() => onPageChange(page + 1)}
           >
-            Next
+            {t("Next")}
           </button>
         </div>
       )}
