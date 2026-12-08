@@ -99,4 +99,167 @@ public class MonitoringController(
             ? NotFound()
             : Ok(settings);
     }
+    [Authorize(Roles = "Enterprise,ZoneAdmin")]
+    [HttpGet("alerts/paged")]
+    public async Task<IActionResult> GetPagedAlerts(
+        int? zoneId,
+        string? severity,
+        string? status,
+        string? search,
+        int page = 1,
+        int pageSize = 10,
+        string sortBy = "timestamp",
+        string sortDirection = "desc")
+    {
+        if (current.IsZoneAdmin)
+        {
+            zoneId = current.ZoneId;
+
+            if (zoneId == null)
+                return Forbid();
+        }
+
+        var query = db.Alerts
+            .AsNoTracking()
+            .AsQueryable();
+
+        if (zoneId.HasValue)
+        {
+            query = query.Where(
+                a => a.ZoneId == zoneId);
+        }
+
+        if (!string.IsNullOrWhiteSpace(severity))
+        {
+            query = query.Where(
+                a => a.Severity == severity);
+        }
+
+        if (!string.IsNullOrWhiteSpace(status))
+        {
+            query = query.Where(
+                a => a.Status == status);
+        }
+
+        if (!string.IsNullOrWhiteSpace(search))
+        {
+            query = query.Where(
+                a => a.Message.Contains(search));
+        }
+
+        var descending =
+            sortDirection == "desc";
+
+        var sorted = sortBy switch
+        {
+            "message" => descending
+                ? query.OrderByDescending(a => a.Message)
+                : query.OrderBy(a => a.Message),
+
+            "severity" => descending
+                ? query.OrderByDescending(a => a.Severity)
+                : query.OrderBy(a => a.Severity),
+
+            "status" => descending
+                ? query.OrderByDescending(a => a.Status)
+                : query.OrderBy(a => a.Status),
+
+            _ => descending
+                ? query.OrderByDescending(a => a.Timestamp)
+                : query.OrderBy(a => a.Timestamp)
+        };
+
+        return Ok(
+            await sorted
+                .ThenBy(a => a.Id)
+                .ToPagedResultAsync(
+                    page,
+                    pageSize));
+    }
+    [Authorize(Roles = "Enterprise")]
+[HttpGet("audit-logs/paged")]
+public async Task<IActionResult> GetPagedAuditLogs(
+    string? search,
+    string? status,
+    string? user,
+    string? action,
+    DateTime? date,
+    int page = 1,
+    int pageSize = 10,
+    string sortBy = "timestamp",
+    string sortDirection = "desc")
+{
+    var query = db.AuditLogs
+        .AsNoTracking()
+        .AsQueryable();
+
+    if (!string.IsNullOrWhiteSpace(search))
+    {
+        query = query.Where(a =>
+            a.User.Contains(search) ||
+            a.Action.Contains(search) ||
+            a.Resource.Contains(search));
+    }
+
+    if (!string.IsNullOrWhiteSpace(status))
+    {
+        query = query.Where(
+            a => a.Status == status);
+    }
+
+    if (!string.IsNullOrWhiteSpace(user))
+    {
+        query = query.Where(
+            a => a.User.Contains(user));
+    }
+
+    if (!string.IsNullOrWhiteSpace(action))
+    {
+        query = query.Where(
+            a => a.Action == action);
+    }
+
+    if (date.HasValue)
+    {
+        var start = date.Value.Date;
+        var end = start.AddDays(1);
+
+        query = query.Where(a =>
+            a.Timestamp >= start &&
+            a.Timestamp < end);
+    }
+
+    var descending =
+        sortDirection == "desc";
+
+    var sorted = sortBy switch
+    {
+        "user" => descending
+            ? query.OrderByDescending(a => a.User)
+            : query.OrderBy(a => a.User),
+
+        "action" => descending
+            ? query.OrderByDescending(a => a.Action)
+            : query.OrderBy(a => a.Action),
+
+        "resource" => descending
+            ? query.OrderByDescending(a => a.Resource)
+            : query.OrderBy(a => a.Resource),
+
+        "status" => descending
+            ? query.OrderByDescending(a => a.Status)
+            : query.OrderBy(a => a.Status),
+
+        _ => descending
+            ? query.OrderByDescending(a => a.Timestamp)
+            : query.OrderBy(a => a.Timestamp)
+    };
+
+    return Ok(
+        await sorted
+            .ThenBy(a => a.Id)
+            .ToPagedResultAsync(
+                page,
+                pageSize));
+}
 }

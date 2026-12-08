@@ -230,3 +230,22 @@ export function saveEnterpriseSettings(
 ) {
   return API.put("/settings/enterprise", data);
 }
+export interface CalculatedPoint {
+  label: string;
+  value: number;
+}
+
+export function getCalculatedConsumption(
+  params: {
+    range: string;
+    endDate?: string;
+    userId?: number;
+    zoneId?: number;
+    meterId?: number;
+  }
+) {
+  return API.get<CalculatedPoint[]>(
+    "/analytics/calculated-consumption",
+    { params }
+  );
+}

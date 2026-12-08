@@ -303,4 +303,109 @@ public class UsersController(
 
         return Ok(user);
     }
+    [HttpGet("paged")]
+    public async Task<IActionResult> GetPagedUsers(
+        int? zoneId,
+        string? role,
+        string? status,
+        string? search,
+        int page = 1,
+        int pageSize = 10,
+        string sortBy = "id",
+        string sortDirection = "asc")
+    {
+        if (current.IsZoneAdmin)
+        {
+            zoneId = current.ZoneId;
+            role = "Consumer";
+
+            if (zoneId == null)
+                return Forbid();
+        }
+
+        var query = db.Users
+            .AsNoTracking()
+            .AsQueryable();
+
+        if (zoneId.HasValue)
+        {
+            query = query.Where(
+                u => u.ZoneId == zoneId);
+        }
+
+        if (!string.IsNullOrWhiteSpace(role))
+        {
+            query = query.Where(
+                u => u.Role == role);
+        }
+
+        if (!string.IsNullOrWhiteSpace(status))
+        {
+            query = query.Where(
+                u => u.Status == status);
+        }
+
+        if (!string.IsNullOrWhiteSpace(search))
+        {
+            search = search.Trim();
+
+            query = query.Where(u =>
+                u.Name.Contains(search) ||
+                u.Email.Contains(search) ||
+                u.Phone.Contains(search));
+        }
+
+        var descending =
+            sortDirection == "desc";
+
+        var sorted = sortBy switch
+        {
+            "name" => descending
+                ? query.OrderByDescending(u => u.Name)
+                : query.OrderBy(u => u.Name),
+
+            "email" => descending
+                ? query.OrderByDescending(u => u.Email)
+                : query.OrderBy(u => u.Email),
+
+            "role" => descending
+                ? query.OrderByDescending(u => u.Role)
+                : query.OrderBy(u => u.Role),
+
+            "status" => descending
+                ? query.OrderByDescending(u => u.Status)
+                : query.OrderBy(u => u.Status),
+
+            "phone" => descending
+                ? query.OrderByDescending(u => u.Phone)
+                : query.OrderBy(u => u.Phone),
+
+            _ => descending
+                ? query.OrderByDescending(u => u.Id)
+                : query.OrderBy(u => u.Id)
+        };
+
+        var result = sorted
+            .ThenBy(u => u.Id)
+            .Select(u => new
+            {
+                u.Id,
+                u.Name,
+                u.Email,
+                u.Phone,
+                u.Role,
+                u.ZoneId,
+                u.Status,
+                u.CreatedAt,
+                u.DeactivatedAt,
+
+                MeterCount = db.Meters.Count(
+                    m => m.UserId == u.Id)
+            });
+
+        return Ok(
+            await result.ToPagedResultAsync(
+                page,
+                pageSize));
+    }
 }

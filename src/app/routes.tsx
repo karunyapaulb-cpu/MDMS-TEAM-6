@@ -9,7 +9,10 @@ import RoleGuard from "../features/auth/components/RoleGuard";
 export const router = createBrowserRouter([
   {
     path: "/",
-    element: <Navigate to="/login" replace />,
+    lazy: async () => ({
+      Component: (await import("../features/auth/pages/Landing")).default,
+    }),
+    hydrateFallbackElement: <Skeleton />,
     errorElement: <UtilityPage code="500" title="Server error" />,
   },
 

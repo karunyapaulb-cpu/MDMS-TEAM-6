@@ -4,6 +4,7 @@ import Header from "./Header";
 import Sidebar from "./Sidebar";
 import useAuth from
   "../../features/auth/hooks/useAuth";
+import "./workspace.css";
 
 export default function AppLayout() {
 
@@ -24,7 +25,7 @@ export default function AppLayout() {
   }, [role]);
 
   return (
-    <div className="app-layout">
+    <div className="app-layout workspace-shell">
       <Sidebar role={role} open={open} onClose={() => setOpen(false)} />
 
       <div className="main-area">

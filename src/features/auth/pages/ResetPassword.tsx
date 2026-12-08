@@ -3,10 +3,13 @@ import { useEffect, useState } from "react";
 import { Link, useParams } from "react-router-dom";
 
 import axios from "axios";
+import { useTranslation } from "react-i18next";
+import RecoveryLayout from "../components/RecoveryLayout";
 
 import { resetPassword, validateResetToken } from "../services/authService";
 
 export default function ResetPassword() {
+  const { t } = useTranslation();
   const { token } = useParams();
 
   const [password, setPassword] = useState("");
@@ -68,59 +71,58 @@ export default function ResetPassword() {
   }
 
   return (
-    <div className="auth-page">
-      <div className="auth-card">
-        {success ? (
-          <>
-            <h2>Password updated successfully</h2>
-            <Link to="/login">Go to login</Link>
-          </>
-        ) : !token || valid === false ? (
-          <>
-            <h2>Invalid or expired reset link</h2>
-
-            <Link to="/forgot-password">Request another link</Link>
-          </>
-        ) : valid === null ? (
-          <p>Validating reset link...</p>
-        ) : (
-          <>
-            <h2>Reset Password</h2>
-
-            <form
-              onSubmit={(e) => {
-                e.preventDefault();
-                void submit();
-              }}
-            >
-              <label>New Password</label>
-
+    <RecoveryLayout>
+      {success ? (
+        <h1 role="status">{t("Password updated successfully")}</h1>
+      ) : !token || valid === false ? (
+        <>
+          <h1>{t("Invalid or expired reset link")}</h1>
+          <p><Link to="/forgot-password">{t("Request another link")}</Link></p>
+        </>
+      ) : valid === null ? (
+        <p role="status">{t("Validating reset link...")}</p>
+      ) : (
+        <>
+          <h1>{t("Reset password")}</h1>
+          <p id="reset-password-hint">{t("Use at least 12 characters.")}</p>
+          <form className="portal-form" onSubmit={(event) => {
+            event.preventDefault();
+            void submit();
+          }}>
+            <div className="portal-field">
+              <label htmlFor="reset-password">{t("New password")}</label>
               <input
+                id="reset-password"
                 type="password"
+                autoComplete="new-password"
+                aria-describedby="reset-password-hint"
                 value={password}
-                onChange={(e) => setPassword(e.target.value)}
+                onChange={(event) => setPassword(event.target.value)}
                 required
                 minLength={12}
               />
-
-              <label>Confirm Password</label>
-
+            </div>
+            <div className="portal-field">
+              <label htmlFor="reset-confirm">{t("Confirm password")}</label>
               <input
+                id="reset-confirm"
                 type="password"
+                autoComplete="new-password"
                 value={confirm}
-                onChange={(e) => setConfirm(e.target.value)}
+                onChange={(event) => setConfirm(event.target.value)}
                 required
+                minLength={12}
               />
+            </div>
 
-              {error && <p className="error">{error}</p>}
+            {error && <p className="portal-error" role="alert">{t(error)}</p>}
 
-              <button type="submit" disabled={loading}>
-                {loading ? "Updating..." : "Reset Password"}
-              </button>
-            </form>
-          </>
-        )}
-      </div>
-    </div>
+            <button className="portal-submit" type="submit" disabled={loading}>
+              {t(loading ? "Updating..." : "Reset password")}
+            </button>
+          </form>
+        </>
+      )}
+    </RecoveryLayout>
   );
 }

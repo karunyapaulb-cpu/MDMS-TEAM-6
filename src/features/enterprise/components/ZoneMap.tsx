@@ -1,0 +1,91 @@
+import { useCallback, useState } from "react";
+
+import {
+  GoogleMap,
+  Marker,
+  InfoWindow,
+  useJsApiLoader,
+} from "@react-google-maps/api";
+
+import API from "../../../services/http";
+
+import useApi from "../../../shared/hooks/useApi";
+
+interface ZoneMapData {
+  id: number;
+  name: string;
+  latitude: number;
+  longitude: number;
+  totalUsers: number;
+  consumption: number;
+  criticalAlerts: number;
+}
+
+const center = {
+  lat: 13.1,
+  lng: 74.85,
+};
+
+export default function ZoneMap() {
+  const [selected, setSelected] = useState<ZoneMapData | null>(null);
+
+  const zones = useApi(
+    useCallback(() => API.get<ZoneMapData[]>("/analytics/zone-map"), []),
+  );
+
+  const key = import.meta.env.VITE_GOOGLE_MAPS_API_KEY ?? "";
+
+  const { isLoaded, loadError } = useJsApiLoader({
+    id: "mdms-google-map",
+    googleMapsApiKey: key,
+  });
+
+  if (!key) return <p>Google Maps API key is missing.</p>;
+
+  if (loadError) return <p>Unable to load Google Maps.</p>;
+
+  if (!isLoaded || zones.loading) return <p>Loading map...</p>;
+
+  if (zones.error) return <p>{zones.error}</p>;
+
+  return (
+    <GoogleMap
+      mapContainerClassName="enterprise-zone-map"
+      center={center}
+      zoom={9}
+    >
+      {(zones.data ?? []).map((zone) => (
+        <Marker
+          key={zone.id}
+          position={{
+            lat: zone.latitude,
+            lng: zone.longitude,
+          }}
+          title={zone.name}
+          onClick={() => setSelected(zone)}
+          onMouseOver={() => setSelected(zone)}
+        />
+      ))}
+
+      {selected && (
+        <InfoWindow
+          position={{
+            lat: selected.latitude,
+            lng: selected.longitude,
+          }}
+          onCloseClick={() => setSelected(null)}
+        >
+          <div style={{ color: "#111" }}>
+            <h3>{selected.name}</h3>
+
+            <p>Users: {selected.totalUsers}</p>
+
+            <p>Consumption: {selected.consumption.toFixed(2)} kWh</p>
+
+            <p>Critical Alerts: {selected.criticalAlerts}</p>
+          </div>
+        </InfoWindow>
+      )}
+    </GoogleMap>
+  );
+}

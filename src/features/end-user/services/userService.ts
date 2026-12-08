@@ -1,7 +1,6 @@
 import API from "../../../services/http";
 
 import {
-  getConsumption,
   getReadings,
 } from "../../../services/mdmsService";
 
@@ -15,16 +14,20 @@ export const getUserDashboard = (userId: number) =>
     params: { userId },
   });
 
-export const getUserConsumption = (
-  range: string,
-  userId: number,
-  endDate?: string
-) =>
-  getConsumption({
-    userId,
-    range,
-    endDate,
-  });
+export async function getUserReadingSeries(userId: number, from: string, to: string) {
+  const pageSize = 100;
+  const filters = { userId, from, to, pageSize };
+  const { data: firstPage } = await getReadings({ ...filters, page: 1 });
+  const readings = [...firstPage.items];
+  const pageCount = Math.ceil(firstPage.total / pageSize);
+
+  for (let page = 2; page <= pageCount; page += 1) {
+    const { data } = await getReadings({ ...filters, page });
+    readings.push(...data.items);
+  }
+
+  return { data: readings };
+}
 
 export const getUserReadings = (
   userId: number,

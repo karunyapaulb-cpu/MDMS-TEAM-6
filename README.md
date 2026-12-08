@@ -108,3 +108,64 @@ Each task is developed on a separate feature branch. Changes are submitted throu
 ## Future Development
 
 The application will be extended according to the requirements released in Phase 2 and Phase 3.
+
+## Phase 2 – Behaviour and Access
+
+Phase 2 extends the Meter Data Management System with authenticated access, role-based authorization, persistent database operations and reporting functionality.
+
+### Technology Stack
+
+- Frontend: React, TypeScript, Vite
+- Backend: ASP.NET Core Web API, C#
+- Database: Microsoft SQL Server
+- ORM: Entity Framework Core
+- Authentication: JWT and ASP.NET Core PasswordHasher
+- Email: Gmail SMTP using MailKit
+- Charts: Recharts
+- Maps: Google Maps JavaScript API
+- CSV: CsvHelper and Papa Parse
+- PDF: jsPDF and jsPDF-AutoTable
+
+### Backend Configuration
+
+Configure the SQL Server connection string, JWT signing key, Gmail SMTP credentials and demo account password using .NET User Secrets.
+
+Do not commit database passwords, JWT signing keys or SMTP app passwords.
+
+Apply EF Core migrations before starting the backend.
+
+```powershell
+cd backend/MDMS.API
+dotnet restore
+dotnet ef database update
+dotnet run --urls http://localhost:5000
+```
+
+### Frontend Configuration
+
+Create a local `.env` file using `.env.example` and configure the Google Maps API key.
+
+```powershell
+npm install
+npm run dev
+```
+
+### User Roles
+
+- Enterprise: System-wide zone, user and meter administration.
+- Zone Admin: Management of customers, meters and reports within the assigned zone.
+- Consumer: Access to personal bills, consumption readings, notifications and profile.
+
+### Security
+
+Passwords are hashed before storage. Protected API endpoints validate JWT authentication and enforce role-based access and resource ownership. Password reset links are time-limited and invalidated after use.
+
+### Email Integration
+
+Gmail SMTP is used to deliver automatically generated account credentials and password reset links. Gmail app passwords are configured through .NET User Secrets.
+
+### Phase 2 Features
+
+The implementation includes authenticated navigation, data management, persistent settings, profile management, server-side tables, CSV operations, report generation, calculated consumption charts, Google Maps and notification management.
+
+Refer to the final testing checklist for verified functionality.

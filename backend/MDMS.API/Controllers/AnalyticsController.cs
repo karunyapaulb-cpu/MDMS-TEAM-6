@@ -392,4 +392,181 @@ public class AnalyticsController(
 
         return Ok(result);
     }
+    [HttpGet("calculated-consumption")]
+    public async Task<IActionResult>
+        GetCalculatedConsumption(
+            string range = "Month",
+            DateTime? endDate = null,
+            int? userId = null,
+            int? zoneId = null,
+            int? meterId = null)
+    {
+        if (!new[] {
+            "Day", "Week", "Month", "Year"
+        }.Contains(range))
+        {
+            return BadRequest(new
+            {
+                message = "Invalid chart range."
+            });
+        }
+
+        if (currentUser.IsConsumer)
+        {
+            userId = currentUser.UserId;
+        }
+
+        if (currentUser.IsZoneAdmin)
+        {
+            zoneId = currentUser.ZoneId;
+
+            if (zoneId == null)
+                return Forbid();
+        }
+
+        var query =
+            from reading in db.Readings
+            join meter in db.Meters
+                on reading.MeterId equals meter.Id
+            select new
+            {
+                reading.Date,
+                reading.Units,
+                meter.UserId,
+                meter.ZoneId,
+                MeterId = meter.Id
+            };
+
+        if (userId.HasValue)
+            query = query.Where(r => r.UserId == userId);
+
+        if (zoneId.HasValue)
+            query = query.Where(r => r.ZoneId == zoneId);
+
+        if (meterId.HasValue)
+            query = query.Where(r => r.MeterId == meterId);
+
+        var date = endDate?.Date ??
+            (await query.MaxAsync(
+                r => (DateTime?)r.Date))?.Date ??
+            DateTime.UtcNow.Date;
+
+        var start = range switch
+        {
+            "Day" => date.Date,
+
+            "Week" => date.AddDays(-6),
+
+            "Month" => new DateTime(
+                date.Year, date.Month, 1),
+
+            _ => new DateTime(
+                date.Year, 1, 1)
+        };
+
+        var end = range switch
+        {
+            "Month" => start.AddMonths(1),
+            "Year" => start.AddYears(1),
+            _ => date.AddDays(1)
+        };
+
+        var readings = await query
+            .Where(r =>
+                r.Date >= start &&
+                r.Date < end)
+            .Select(r => new ConsumptionSample(
+                r.Date,
+                (decimal)r.Units))
+            .ToListAsync();
+
+        return Ok(
+            ConsumptionAggregator.Group(
+                readings,
+                range,
+                date));
+    }
+    [Authorize(Roles = "Enterprise")]
+    [HttpGet("zone-map")]
+    public async Task<IActionResult> GetZoneMap()
+    {
+        var latestDate =
+            await db.Readings.MaxAsync(
+                r => (DateTime?)r.Date)
+            ?? DateTime.UtcNow;
+
+        var start = new DateTime(
+            latestDate.Year,
+            latestDate.Month,
+            1);
+
+        var end = start.AddMonths(1);
+
+        var zones = await db.Zones
+            .Select(z => new
+            {
+                z.Id,
+                z.Name,
+                z.Latitude,
+                z.Longitude,
+
+                TotalUsers = db.Users.Count(
+                    u => u.ZoneId == z.Id),
+
+                CriticalAlerts = db.Alerts.Count(
+                    a => a.ZoneId == z.Id &&
+                        a.Severity == "Critical"),
+
+                Consumption =
+                    (from r in db.Readings
+                    join m in db.Meters
+                        on r.MeterId equals m.Id
+                    where m.ZoneId == z.Id &&
+                        r.Date >= start &&
+                        r.Date < end
+                    select (decimal?)r.Units)
+                    .Sum() ?? 0
+            })
+            .ToListAsync();
+
+        return Ok(zones);
+    }
+    [Authorize(Roles = "Enterprise")]
+    [HttpGet("user-status")]
+    public async Task<IActionResult> GetUserStatus(
+        int year)
+    {
+        if (year < 2000 || year > 2100)
+        {
+            return BadRequest(new
+            {
+                message = "Invalid year."
+            });
+        }
+
+        var yearEnd = new DateTime(
+            year + 1,
+            1,
+            1);
+
+        var users = db.Users
+            .Where(u =>
+                u.CreatedAt < yearEnd);
+
+        var active = await users.CountAsync(u =>
+            u.DeactivatedAt == null ||
+            u.DeactivatedAt >= yearEnd);
+
+        var deactivated =
+            await users.CountAsync(u =>
+                u.DeactivatedAt != null &&
+                u.DeactivatedAt < yearEnd);
+
+        return Ok(new
+        {
+            year,
+            active,
+            deactivated
+        });
+    }
 }
