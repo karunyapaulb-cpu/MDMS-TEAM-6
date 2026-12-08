@@ -12,27 +12,49 @@ public class MdmsDbContext : DbContext
     }
 
     public DbSet<Zone> Zones => Set<Zone>();
+
     public DbSet<User> Users => Set<User>();
+
     public DbSet<Meter> Meters => Set<Meter>();
+
     public DbSet<Bill> Bills => Set<Bill>();
+
     public DbSet<BillDay> BillDays => Set<BillDay>();
+
     public DbSet<Reading> Readings => Set<Reading>();
+
     public DbSet<Alert> Alerts => Set<Alert>();
-    public DbSet<Notification> Notifications => Set<Notification>();
-    public DbSet<AuditLog> AuditLogs => Set<AuditLog>();
-    public DbSet<Setting> Settings => Set<Setting>();
+
+    public DbSet<Notification> Notifications
+        => Set<Notification>();
+
+    public DbSet<AuditLog> AuditLogs
+        => Set<AuditLog>();
+
+    public DbSet<Setting> Settings
+        => Set<Setting>();
 
     public DbSet<PasswordResetToken> PasswordResetTokens
-    => Set<PasswordResetToken>();
+        => Set<PasswordResetToken>();
 
-    protected override void OnModelCreating(ModelBuilder model)
+    // PHASE 3
+
+    public DbSet<Payment> Payments
+        => Set<Payment>();
+
+    public DbSet<NotificationDelivery> NotificationDeliveries
+        => Set<NotificationDelivery>();
+
+    protected override void OnModelCreating(
+        ModelBuilder model)
     {
+        base.OnModelCreating(model);
+
         model.Entity<User>()
             .HasOne<Zone>()
             .WithMany()
             .HasForeignKey(x => x.ZoneId)
             .OnDelete(DeleteBehavior.Restrict);
-
 
         model.Entity<Meter>()
             .HasOne<Zone>()
@@ -45,6 +67,10 @@ public class MdmsDbContext : DbContext
             .WithMany()
             .HasForeignKey(x => x.UserId)
             .OnDelete(DeleteBehavior.Restrict);
+
+        model.Entity<Meter>()
+            .HasIndex(x => x.MeterNumber)
+            .IsUnique();
 
         model.Entity<Bill>()
             .HasOne<User>()
@@ -61,10 +87,6 @@ public class MdmsDbContext : DbContext
             .WithMany()
             .HasForeignKey(x => x.MeterId);
 
-        model.Entity<Meter>()
-            .HasIndex(x => x.MeterNumber)
-            .IsUnique();
-
         model.Entity<Bill>()
             .Property(x => x.Amount)
             .HasPrecision(18, 2);
@@ -72,11 +94,11 @@ public class MdmsDbContext : DbContext
         model.Entity<BillDay>()
             .Property(x => x.Cost)
             .HasPrecision(18, 2);
-        
+
         model.Entity<PasswordResetToken>()
-        .Property(t => t.TokenHash)
-        .HasMaxLength(64)
-        .IsRequired();
+            .Property(t => t.TokenHash)
+            .HasMaxLength(64)
+            .IsRequired();
 
         model.Entity<PasswordResetToken>()
             .HasIndex(t => t.TokenHash)
@@ -86,5 +108,111 @@ public class MdmsDbContext : DbContext
             .HasOne<User>()
             .WithMany()
             .HasForeignKey(t => t.UserId);
-            }
+
+        // PHASE 3: BILLING
+
+        model.Entity<Bill>()
+            .HasOne<Meter>()
+            .WithMany()
+            .HasForeignKey(x => x.MeterId)
+            .OnDelete(DeleteBehavior.Restrict);
+
+        model.Entity<Bill>()
+            .HasIndex(x => new
+            {
+                x.MeterId,
+                x.Month
+            })
+            .IsUnique()
+            .HasFilter("[MeterId] IS NOT NULL");
+
+        model.Entity<Bill>()
+            .Property(x => x.Units)
+            .HasPrecision(18, 6);
+
+        model.Entity<Bill>()
+            .Property(x => x.EnergyCharge)
+            .HasPrecision(18, 2);
+
+        model.Entity<Bill>()
+            .Property(x => x.FixedCharge)
+            .HasPrecision(18, 2);
+
+        model.Entity<Bill>()
+            .Property(x => x.Tax)
+            .HasPrecision(18, 2);
+
+        model.Entity<Bill>()
+            .Property(x => x.LateFee)
+            .HasPrecision(18, 2);
+
+        // PHASE 3: PAYMENTS
+
+        model.Entity<Payment>()
+            .HasOne<Bill>()
+            .WithMany()
+            .HasForeignKey(x => x.BillId)
+            .OnDelete(DeleteBehavior.Restrict);
+
+        model.Entity<Payment>()
+            .Property(x => x.Amount)
+            .HasPrecision(18, 2);
+
+        model.Entity<Payment>()
+            .Property(x => x.TransactionId)
+            .HasMaxLength(100);
+
+        model.Entity<Payment>()
+            .HasIndex(x => x.TransactionId)
+            .IsUnique();
+
+        model.Entity<Payment>()
+            .HasIndex(x => x.BillId)
+            .IsUnique()
+            .HasFilter("[Status] = 'Success'");
+
+        // PHASE 3: READING PERFORMANCE
+
+        model.Entity<Reading>()
+            .HasIndex(x => new
+            {
+                x.MeterId,
+                x.Date
+            });
+
+        // PHASE 3: ALERTS
+
+        model.Entity<Alert>()
+            .Property(x => x.Rule)
+            .HasMaxLength(100);
+
+        model.Entity<Alert>()
+            .HasIndex(x => new
+            {
+                x.MeterId,
+                x.Rule
+            })
+            .IsUnique()
+            .HasFilter(
+                "[Rule] <> '' AND [Status] <> 'Resolved'");
+
+        // PHASE 3: NOTIFICATION DELIVERY
+
+        model.Entity<NotificationDelivery>()
+            .HasOne<Notification>()
+            .WithMany()
+            .HasForeignKey(x => x.NotificationId);
+
+        model.Entity<NotificationDelivery>()
+            .Property(x => x.Channel)
+            .HasMaxLength(30);
+
+        model.Entity<NotificationDelivery>()
+            .HasIndex(x => new
+            {
+                x.NotificationId,
+                x.Channel
+            })
+            .IsUnique();
+    }
 }

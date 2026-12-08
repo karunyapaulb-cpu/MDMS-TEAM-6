@@ -64,12 +64,32 @@ public class Meter
 public class Bill
 {
     public int Id { get; set; }
+
     public int UserId { get; set; }
+
+    public int? MeterId { get; set; }
+
     public DateTime Month { get; set; }
+
+    public decimal Units { get; set; }
+
+    public decimal EnergyCharge { get; set; }
+
+    public decimal FixedCharge { get; set; }
+
+    public decimal Tax { get; set; }
+
+    public decimal LateFee { get; set; }
+
     public decimal Amount { get; set; }
+
     public DateTime DueDate { get; set; }
-    public string Status { get; set; } = "";
+
+    public string Status { get; set; } = "Pending";
+
     public DateTime? PaidOn { get; set; }
+
+    public DateTime? GeneratedAt { get; set; }
 }
 
 public class BillDay
@@ -95,13 +115,28 @@ public class Reading
 public class Alert
 {
     public int Id { get; set; }
+
     public int ZoneId { get; set; }
+
     public int MeterId { get; set; }
+
+    public string Rule { get; set; } = "";
+
     public string Message { get; set; } = "";
+
     public string Severity { get; set; } = "";
-    public string Status { get; set; } = "";
+
+    public string Status { get; set; } = "Open";
+
     public DateTime Timestamp { get; set; }
-    public bool IsRead { get; set; } = false;
+
+    public bool IsRead { get; set; }
+
+    public int? ChangedByUserId { get; set; }
+
+    public DateTime? ChangedAt { get; set; }
+
+    public string? ResolutionNote { get; set; }
 }
 
 public class Notification
@@ -152,4 +187,37 @@ public class PasswordResetToken
     public DateTime ExpiresAt { get; set; }
 
     public bool Used { get; set; } = false;
+}
+
+public class Payment
+{
+    public int Id { get; set; }
+
+    public int BillId { get; set; }
+
+    public decimal Amount { get; set; }
+
+    public string Method { get; set; } = "";
+
+    public string Status { get; set; } = "";
+
+    public string TransactionId { get; set; } = "";
+
+    public DateTime Timestamp { get; set; }
+        = DateTime.UtcNow;
+}
+
+public class NotificationDelivery
+{
+    public int Id { get; set; }
+
+    public int NotificationId { get; set; }
+
+    public string Channel { get; set; } = "";
+
+    public string Status { get; set; } = "Pending";
+
+    public DateTime? SentAt { get; set; }
+
+    public string? ErrorMessage { get; set; }
 }
