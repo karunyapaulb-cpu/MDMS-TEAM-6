@@ -41,8 +41,8 @@ public class NotificationsController(
         if (!string.IsNullOrWhiteSpace(search))
         {
             query = query.Where(n =>
-                n.Message.Contains(search) ||
-                n.Type.Contains(search));
+                n.Message.ToLower().Contains(search.ToLowerInvariant()) ||
+                n.Type.ToLower().Contains(search.ToLowerInvariant()));
         }
 
         var descending =

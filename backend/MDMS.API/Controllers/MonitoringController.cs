@@ -146,7 +146,7 @@ public class MonitoringController(
         if (!string.IsNullOrWhiteSpace(search))
         {
             query = query.Where(
-                a => a.Message.Contains(search));
+                a => a.Message.ToLower().Contains(search.ToLowerInvariant()));
         }
 
         var descending =
@@ -200,9 +200,9 @@ public async Task<IActionResult> GetPagedAuditLogs(
     if (!string.IsNullOrWhiteSpace(search))
     {
         query = query.Where(a =>
-            a.User.Contains(search) ||
-            a.Action.Contains(search) ||
-            a.Resource.Contains(search));
+            a.User.ToLower().Contains(search.ToLowerInvariant()) ||
+            a.Action.ToLower().Contains(search.ToLowerInvariant()) ||
+            a.Resource.ToLower().Contains(search.ToLowerInvariant()));
     }
 
     if (!string.IsNullOrWhiteSpace(status))

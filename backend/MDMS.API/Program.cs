@@ -19,7 +19,7 @@ builder.Services.AddScoped<
     PasswordHasher<User>>();
 
 builder.Services.AddDbContext<MdmsDbContext>(options =>
-    options.UseSqlServer(
+    options.UseNpgsql(
         builder.Configuration.GetConnectionString(
             "DefaultConnection")));
 
@@ -220,5 +220,11 @@ using (var scope = app.Services.CreateScope())
     AuthSeeder.Seed(db, app.Configuration);
 
 }
-
+app.MapGet("/health", () =>
+    Results.Ok(new
+    {
+        status = "Healthy",
+        application = "MDMS API"
+    })
+).AllowAnonymous();
 app.Run();

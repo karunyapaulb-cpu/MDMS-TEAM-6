@@ -1,4 +1,5 @@
 using Microsoft.EntityFrameworkCore;
+using Microsoft.EntityFrameworkCore.Storage.ValueConversion;
 using MDMS.API.Models;
 
 namespace MDMS.API.Data;
@@ -47,10 +48,21 @@ public class MdmsDbContext : DbContext
 
     public DbSet<RolePermission> RolePermissions => Set<RolePermission>();
 
+    protected override void ConfigureConventions(ModelConfigurationBuilder configurationBuilder)
+    {
+        base.ConfigureConventions(configurationBuilder);
+        configurationBuilder.Properties<DateTime>().HaveConversion<UtcTimestampConverter>();
+    }
+
     protected override void OnModelCreating(
         ModelBuilder model)
     {
         base.OnModelCreating(model);
+
+        // These values identify billing calendar dates, independent of time zones.
+        model.Entity<Bill>().Property(x => x.Month).HasColumnType("date");
+        model.Entity<Bill>().Property(x => x.DueDate).HasColumnType("date");
+        model.Entity<BillDay>().Property(x => x.Date).HasColumnType("date");
 
         model.Entity<AuditLog>().HasIndex(a => a.Timestamp);
         model.Entity<Notification>().HasIndex(n => new { n.UserId, n.IsRead, n.Timestamp });
@@ -155,7 +167,7 @@ public class MdmsDbContext : DbContext
                 x.Month
             })
             .IsUnique()
-            .HasFilter("[MeterId] IS NOT NULL");
+            .HasFilter(""" "MeterId" IS NOT NULL """);
 
         model.Entity<Bill>()
             .Property(x => x.Units)
@@ -202,7 +214,7 @@ public class MdmsDbContext : DbContext
 
             entity.HasIndex(p => p.BillId)
                 .IsUnique()
-                .HasFilter("[Status] = 'Success'");
+                .HasFilter(""" "Status" = 'Success' """);
 
             entity.HasOne<Bill>()
                 .WithMany()
@@ -251,7 +263,7 @@ public class MdmsDbContext : DbContext
             })
             .IsUnique()
             .HasFilter(
-                "[Rule] <> '' AND [Status] <> 'Resolved'");
+                """ "Rule" <> '' AND "Status" <> 'Resolved' """);
         });
 
         // ==========================================
@@ -291,8 +303,15 @@ public class MdmsDbContext : DbContext
 
     entity.HasIndex(x => x.DeduplicationKey)
         .IsUnique()
-        .HasFilter("[DeduplicationKey] IS NOT NULL");
+        .HasFilter(""" "DeduplicationKey" IS NOT NULL """);
 });
     }
 
 }
+
+// The API and seed data treat unspecified event times as UTC clock values.
+internal sealed class UtcTimestampConverter() : ValueConverter<DateTime, DateTime>(
+    value => value.Kind == DateTimeKind.Local
+        ? value.ToUniversalTime()
+        : DateTime.SpecifyKind(value, DateTimeKind.Utc),
+    value => value);

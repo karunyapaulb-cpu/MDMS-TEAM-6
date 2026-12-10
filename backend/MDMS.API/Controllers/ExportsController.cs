@@ -116,9 +116,9 @@ public class ExportsController(
         if (!string.IsNullOrWhiteSpace(search))
         {
             query = query.Where(m =>
-                m.MeterNumber.Contains(search) ||
-                m.Owner.Contains(search) ||
-                m.Address.Contains(search));
+                m.MeterNumber.ToLower().Contains(search.ToLowerInvariant()) ||
+                m.Owner.ToLower().Contains(search.ToLowerInvariant()) ||
+                m.Address.ToLower().Contains(search.ToLowerInvariant()));
         }
 
         // Status filter
@@ -185,9 +185,9 @@ public class ExportsController(
         if (!string.IsNullOrWhiteSpace(search))
         {
             query = query.Where(a =>
-                a.User.Contains(search) ||
-                a.Action.Contains(search) ||
-                a.Resource.Contains(search));
+                a.User.ToLower().Contains(search.ToLowerInvariant()) ||
+                a.Action.ToLower().Contains(search.ToLowerInvariant()) ||
+                a.Resource.ToLower().Contains(search.ToLowerInvariant()));
         }
 
         // Status filter

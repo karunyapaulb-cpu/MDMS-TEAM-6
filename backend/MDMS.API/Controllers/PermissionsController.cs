@@ -65,13 +65,10 @@ public class PermissionsController(
 
         await using var transaction = await db.Database.BeginTransactionAsync(cancellationToken);
         await db.Database.ExecuteSqlInterpolatedAsync($"""
-            UPDATE [RolePermissions] WITH (UPDLOCK, SERIALIZABLE)
-            SET [Allowed] = {request.Allowed}
-            WHERE [Role] = {request.Role} AND [Permission] = {request.Permission};
-
-            IF @@ROWCOUNT = 0
-                INSERT INTO [RolePermissions] ([Role], [Permission], [Allowed])
-                VALUES ({request.Role}, {request.Permission}, {request.Allowed});
+            INSERT INTO "RolePermissions" ("Role", "Permission", "Allowed")
+            VALUES ({request.Role}, {request.Permission}, {request.Allowed})
+            ON CONFLICT ("Role", "Permission")
+            DO UPDATE SET "Allowed" = EXCLUDED."Allowed";
             """, cancellationToken);
 
         audit.Add(

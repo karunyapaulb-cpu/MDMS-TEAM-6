@@ -41,7 +41,7 @@ public class BillsController(
         {
             query = query.Where(b =>
                 b.Month.ToString().Contains(search) ||
-                b.Status.Contains(search));
+                b.Status.ToLower().Contains(search.ToLowerInvariant()));
         }
 
         var descending =

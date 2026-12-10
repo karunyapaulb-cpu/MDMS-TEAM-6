@@ -45,8 +45,8 @@ public class UsersController(
 
         if (!string.IsNullOrEmpty(search))
             query = query.Where(
-                x => x.Name.Contains(search)
-                  || x.Email.Contains(search));
+                x => x.Name.ToLower().Contains(search.ToLowerInvariant())
+                  || x.Email.ToLower().Contains(search.ToLowerInvariant()));
 
         return Ok(await query.Select(u => new
         {
@@ -357,9 +357,9 @@ public class UsersController(
             search = search.Trim();
 
             query = query.Where(u =>
-                u.Name.Contains(search) ||
-                u.Email.Contains(search) ||
-                u.Phone.Contains(search));
+                u.Name.ToLower().Contains(search.ToLowerInvariant()) ||
+                u.Email.ToLower().Contains(search.ToLowerInvariant()) ||
+                u.Phone.ToLower().Contains(search.ToLowerInvariant()));
         }
 
         var descending =

@@ -92,8 +92,8 @@ public class MetersController(
 
         if (!string.IsNullOrEmpty(search))
             query = query.Where(
-                x => x.MeterNumber.Contains(search)
-                  || x.Owner.Contains(search));
+                x => x.MeterNumber.ToLower().Contains(search.ToLowerInvariant())
+                  || x.Owner.ToLower().Contains(search.ToLowerInvariant()));
 
         // Total matching records
 

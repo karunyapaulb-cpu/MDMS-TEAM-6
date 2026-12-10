@@ -418,10 +418,10 @@ public class ZonesController(
             search = search.Trim();
 
             query = query.Where(z =>
-                z.Name.Contains(search) ||
-                z.Location.Contains(search) ||
-                z.Pincode.Contains(search) ||
-                z.Admin.Contains(search));
+                z.Name.ToLower().Contains(search.ToLowerInvariant()) ||
+                z.Location.ToLower().Contains(search.ToLowerInvariant()) ||
+                z.Pincode.ToLower().Contains(search.ToLowerInvariant()) ||
+                z.Admin.ToLower().Contains(search.ToLowerInvariant()));
         }
 
         if (!string.IsNullOrWhiteSpace(status))

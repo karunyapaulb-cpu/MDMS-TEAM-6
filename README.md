@@ -1,5 +1,29 @@
 # MDMS – Meter Data Management System
 
+## Deploy the PostgreSQL branch
+
+The `deployment-postgresql` branch uses PostgreSQL through Npgsql. On startup the API applies the PostgreSQL migration and populates an empty database with demonstration data. To keep existing SQL Server users, readings, and bills, plan a separate data transfer before deploying against the intended database.
+
+1. Create a Render PostgreSQL database and a Docker web service in the same region. Point the web service at this branch and set its root directory to `backend/MDMS.API`. The Dockerfile listens on Render's default port, `10000`.
+2. Set these API environment variables in Render.
+
+   | Variable | Value |
+   | --- | --- |
+   | `ConnectionStrings__DefaultConnection` | Npgsql connection string using the database's internal host. Example format `Host=…;Port=5432;Database=…;Username=…;Password=…;SSL Mode=Require`. |
+   | `Jwt__Key` | A private, randomly generated signing key of at least 32 bytes. |
+   | `Jwt__Issuer` and `Jwt__Audience` | Stable identifiers for the API and its frontend clients. |
+   | `Seed__Password` | A private password for the demonstration accounts created in an empty database. |
+   | `Cors__AllowedOrigins__0` and `Frontend__BaseUrl` | The deployed Vercel origin, such as `https://your-project.vercel.app`, without a trailing slash. |
+   | `Smtp__Host`, `Smtp__Port`, `Smtp__From`, `Smtp__Username`, `Smtp__Password` | SMTP settings for password setup and recovery emails. |
+
+3. In the Vercel frontend project, set `VITE_API_BASE_URL` to the Render API URL with `/api` appended and redeploy the frontend.
+
+Render's free web services block outbound SMTP on ports 25, 465, and 587. This affects account setup emails and password resets with the existing SMTP configuration. [Render free tier limits](https://render.com/docs/free#free-web-services)
+
+For local development, supply a PostgreSQL connection string through `ConnectionStrings__DefaultConnection` or .NET user secrets. Use the database's external host if connecting to Render from your machine. Update the SQL Server connection in user secrets only after keeping a private copy if you still need it on another branch.
+
+See [Render web services](https://render.com/docs/web-services) and [Npgsql connection parameters](https://www.npgsql.org/doc/connection-string-parameters.html) for hosting and connection details. The phase-specific setup notes below describe earlier SQL Server versions of the project.
+
 ## Phase 1: Foundation and Navigation
 
 MDMS is a web application for managing electricity consumption, smart meters, customer billing, distribution zones and enterprise-level monitoring.
