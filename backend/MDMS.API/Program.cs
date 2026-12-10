@@ -26,10 +26,19 @@ builder.Services.AddDbContext<MdmsDbContext>(options =>
 var allowedOrigins = builder.Configuration
     .GetSection("Cors:AllowedOrigins")
     .Get<string[]>()
-    ?? new[]
+    ?? Array.Empty<string>();
+
+allowedOrigins = allowedOrigins
+    .Concat(new[]
     {
-        "http://localhost:5173"
-    };
+        "http://localhost:5173",
+        "https://mdms-team-6.vercel.app",
+        "https://mdms-team-6-git-deployment-postgresql-kay-s-projects147348.vercel.app"
+    })
+    .Where(origin => !string.IsNullOrWhiteSpace(origin))
+    .Select(origin => origin.Trim().TrimEnd('/'))
+    .Distinct()
+    .ToArray();
 
 builder.Services.AddCors(options =>
 {
@@ -41,6 +50,9 @@ builder.Services.AddCors(options =>
             .AllowAnyMethod();
     });
 });
+
+Console.WriteLine(
+    $"Allowed CORS origins: {string.Join(", ", allowedOrigins)}");
 
 builder.Services.AddEndpointsApiExplorer();
 builder.Services.AddSwaggerGen();
@@ -204,7 +216,10 @@ if (app.Environment.IsDevelopment())
     app.UseSwaggerUI();
 }
 
+app.UseRouting();
+
 app.UseCors("Frontend");
+
 app.UseAuthentication();
 app.UseAuthorization();
 
