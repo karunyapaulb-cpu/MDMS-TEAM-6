@@ -27,7 +27,7 @@ public record EnterpriseSettingsRequest(
     [Range(1, 3650)]
     int RetentionDays,
 
-    [Range(5, 1440)]
+    [Range(1, 1440)]
     int AutoLogoutMinutes,
 
     [Range(1, 3650)]

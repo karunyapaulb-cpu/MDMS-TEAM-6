@@ -1,3 +1,5 @@
+import ErrorState from "../../../shared/components/ErrorState";
+import { POLLING_INTERVAL } from "../../../shared/constants/appConstants";
 import { useCallback, useState } from "react";
 
 import PageHeader from "../../../shared/components/PageHeader";
@@ -6,80 +8,73 @@ import UsageChart from "../../../shared/components/UsageChart";
 import Select from "../../../shared/components/Select";
 import DataTable from "../../../shared/components/DataTable";
 import Skeleton from "../../../shared/components/Skeleton";
-import CalculatedUsageChart from "../../../shared/components/CalculatedUsageChart";
-import TimeRangeToggle from "../../../shared/components/TimeRangeToggle";
 
-import type { TimeRange } from "../../../shared/components/TimeRangeToggle";
+import BillGeneration from "../components/BillGeneration";
 
 import useApi from "../../../shared/hooks/useApi";
+import usePolling from "../../../shared/hooks/usePolling";
 
 import { getZoneComparison } from "../services/enterpriseService";
 
 export default function Reports() {
-  // Period for zone comparison
-
   const [period, setPeriod] = useState("Month");
 
-  // Period for calculated consumption chart
-
-  const [range, setRange] = useState<TimeRange>("Month");
-
-  // Fetch zone comparison data
-
-  const { data, loading, error } = useApi(
+  const { data, loading, error, refetch, refreshing } = useApi(
     useCallback(() => getZoneComparison(period), [period]),
   );
+
+  // Automatically refresh zone consumption every 10 seconds.
+  usePolling(refetch, POLLING_INTERVAL.LIVE, !refreshing);
 
   return (
     <>
       <PageHeader
         title="Reports & Analytics"
-        subtitle="Analyse electricity consumption across all zones"
+        subtitle="Compare electricity consumption between zones"
+        actions={
+          <Select
+            label="Period"
+            value={period}
+            onChange={(e) => setPeriod(e.target.value)}
+            options={[
+              { value: "Week", label: "Week" },
+              { value: "Month", label: "Month" },
+              { value: "Year", label: "Year" },
+            ]}
+          />
+        }
       />
 
-      <div className="workspace-panels">
-        <ChartCard
-          title="Overall consumption trend"
-          actions={<TimeRangeToggle value={range} onChange={setRange} />}
-        >
-          <CalculatedUsageChart range={range} />
-        </ChartCard>
+      <ChartCard title="Monthly bill generation">
+        <BillGeneration />
+      </ChartCard>
 
-        <ChartCard
-          title="Zone consumption comparison"
-          actions={
-            <Select
-              label="Comparison period"
-              value={period}
-              onChange={(e) => setPeriod(e.target.value)}
-              options={[
-                { value: "Week", label: "Week" },
-                { value: "Month", label: "Month" },
-                { value: "Year", label: "Year" },
-              ]}
-            />
-          }
-        >
-          {loading ? (
-            <Skeleton />
-          ) : error ? (
-            <p role="alert">{error}</p>
-          ) : (
-            <UsageChart
-              data={data ?? []}
-              type="bar"
-              compare
-              currentLabel="Total consumption (kWh)"
-              previousLabel="Average per meter (kWh)"
-            />
-          )}
-        </ChartCard>
-      </div>
+      <ChartCard title="Zone consumption comparison">
+        <div className="live-chart-header">
+          <span className="live-indicator">
+            <span className="live-dot" />
+            Live updates
+          </span>
+        </div>
 
-      {error && <p role="alert">{error}</p>}
+        {error && data && <ErrorState message={error} onRetry={refetch} stale />}
+        {loading ? (
+          <Skeleton />
+        ) : error && !data ? (
+          <ErrorState message={error} onRetry={refetch} />
+        ) : (
+          <UsageChart
+            data={data ?? []}
+            type="bar"
+            compare
+            color="var(--chart-indigo)"
+            currentLabel="Total consumption (kWh)"
+            previousLabel="Average per meter (kWh)"
+          />
+        )}
+      </ChartCard>
 
-      <DataTable
-        title="Zone consumption summary"
+      {data && <DataTable
         rows={data ?? []}
         rowKey={(r) => r.label}
         loading={loading}
@@ -87,7 +82,6 @@ export default function Reports() {
           {
             header: "Zone",
             render: (r) => r.label,
-            sortValue: (r) => r.label,
           },
           {
             header: "Total consumption",
@@ -100,7 +94,7 @@ export default function Reports() {
             sortValue: (r) => r.previous,
           },
         ]}
-      />
+      />}
     </>
   );
 }

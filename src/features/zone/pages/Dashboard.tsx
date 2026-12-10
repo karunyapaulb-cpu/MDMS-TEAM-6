@@ -1,20 +1,24 @@
+import ErrorState from "../../../shared/components/ErrorState";
+import { POLLING_INTERVAL } from "../../../shared/constants/appConstants";
 import { useCallback, useState } from "react";
-import { Activity, Bell, Gauge, Zap } from "lucide-react";
+import { Activity, Bell, ChartSpline, Gauge } from "lucide-react";
 import { Link } from "react-router-dom";
 
 import PageHeader from "../../../shared/components/PageHeader";
 import StatCard from "../../../shared/components/StatCard";
 import ChartCard from "../../../shared/components/ChartCard";
 
+import usePolling from "../../../shared/hooks/usePolling";
 import TimeRangeToggle from "../../../shared/components/TimeRangeToggle";
 import Skeleton from "../../../shared/components/Skeleton";
 import useAuth from "../../auth/hooks/useAuth";
 import type { TimeRange } from "../../../shared/components/TimeRangeToggle";
 import CalculatedUsageChart from "../../../shared/components/CalculatedUsageChart";
-
+import ZoneBillingSummary from "../components/ZoneBillingSummary";
 import useApi from "../../../shared/hooks/useApi";
 
-import { getZoneDashboard, getZoneConsumption } from "../services/zoneService";
+import { getZoneDashboard } from "../services/zoneService";
+import "./dashboard.css";
 
 export default function Dashboard() {
   const { user } = useAuth();
@@ -24,23 +28,29 @@ export default function Dashboard() {
   const [range, setRange] = useState<TimeRange>("Week");
 
   const summary = useApi(useCallback(() => getZoneDashboard(zoneId), [zoneId]));
-
-  const chart = useApi(
-    useCallback(() => getZoneConsumption(range, zoneId), [range, zoneId]),
-  );
+  usePolling(
+  summary.refetch,
+  POLLING_INTERVAL.LIVE,
+  !summary.refreshing,
+);
 
   if (summary.loading) return <Skeleton />;
-  if (summary.error) return <p>{summary.error}</p>;
+  if (summary.error && !summary.data) return <ErrorState message={summary.error} onRetry={summary.refetch} />;
   if (!summary.data) return null;
 
   const data = summary.data;
 
   return (
-    <>
+    <div className="zone-dashboard single-view-dashboard">
       <PageHeader title="Zone dashboard" subtitle={`Zone: ${data.zone}`} />
 
-      <div className="stats-grid">
-        <StatCard label="Active meters" value={data.activeMeters} icon={<Gauge size={16} aria-hidden="true" />} />
+      {summary.error && <ErrorState message={summary.error} onRetry={summary.refetch} stale />}
+      <div className="stats-grid responsive-stat-grid">
+        <StatCard
+          label="Active meters"
+          value={data.activeMeters}
+          icon={<Gauge size={16} aria-hidden="true" />}
+        />
 
         <StatCard
           label="Average usage"
@@ -49,12 +59,17 @@ export default function Dashboard() {
           icon={<Activity size={16} aria-hidden="true" />}
         />
 
-        <StatCard label="Pending alerts" value={data.pendingAlerts} icon={<Bell size={16} aria-hidden="true" />} />
+        <StatCard
+          label="Pending alerts"
+          value={data.pendingAlerts}
+          icon={<Bell size={16} aria-hidden="true" />}
+        />
       </div>
+      <ZoneBillingSummary />
 
       <ChartCard
         title="Zone consumption"
-        icon={<Zap size={17} aria-hidden="true" />}
+        icon={<ChartSpline size={17} aria-hidden="true" />}
         actions={
           <TimeRangeToggle
             value={range}
@@ -63,19 +78,15 @@ export default function Dashboard() {
           />
         }
       >
-        {chart.loading ? (
-          <Skeleton />
-        ) : chart.error ? (
-          <p>{chart.error}</p>
-        ) : (
-          <CalculatedUsageChart range={range} zoneId={user?.zoneId ?? undefined} />
-        )}
+        <div className="dashboard-chart-body">
+          <CalculatedUsageChart range={range} zoneId={zoneId} color="var(--chart-green)" height="100%" />
+        </div>
       </ChartCard>
 
       <div className="quick-actions">
         <Link to="/zone/meters?add=true">Add meter</Link>
         <Link to="/zone/reports">Generate report</Link>
       </div>
-    </>
+    </div>
   );
 }

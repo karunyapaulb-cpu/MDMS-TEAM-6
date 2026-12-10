@@ -1,6 +1,4 @@
 using System.Security.Claims;
-using System.Security.Cryptography;
-using System.Text;
 using MDMS.API.Data;
 using MDMS.API.DTOs;
 using MDMS.API.Models;
@@ -35,16 +33,10 @@ public class AuthController(
                 u => u.Email.ToLower() == address);
 
         if (user == null)
-            return Unauthorized(new
-            {
-                message = "Email not registered."
-            });
+            return await RejectLoginAsync(null, "Email not registered.");
 
         if (user.Status != "Active")
-            return Unauthorized(new
-            {
-                message = "Account is deactivated."
-            });
+            return await RejectLoginAsync(user, "Account is deactivated.");
 
         var result = hasher.VerifyHashedPassword(
             user,
@@ -52,14 +44,15 @@ public class AuthController(
             request.Password);
 
         if (result == PasswordVerificationResult.Failed)
-            return Unauthorized(new
-            {
-                message = "Incorrect password."
-            });
+            return await RejectLoginAsync(user, "Incorrect password.");
+
+        var token = tokens.Generate(user);
+        AddAuthAudit(user, AuditActions.Login, $"User #{user.Id}");
+        await db.SaveChangesAsync(HttpContext.RequestAborted);
 
         return Ok(new
         {
-            token = tokens.Generate(user),
+            token,
             user = new
             {
                 user.Id,
@@ -94,18 +87,29 @@ public class AuthController(
     }
 
     [HttpPost("logout")]
-    public async Task<IActionResult> Logout()
+    public async Task<IActionResult> Logout([FromQuery] bool expired = false)
     {
         var id = int.Parse(
             User.FindFirstValue(
                 ClaimTypes.NameIdentifier)!);
+        if (!int.TryParse(User.FindFirstValue("tokenVersion"), out var tokenVersion))
+            return Unauthorized();
 
         var user = await db.Users.FindAsync(id);
 
         if (user != null)
         {
-            user.TokenVersion++;
-            await db.SaveChangesAsync();
+            await using var transaction = await db.Database.BeginTransactionAsync(HttpContext.RequestAborted);
+            var updated = await db.Users.Where(u => u.Id == id && u.TokenVersion == tokenVersion)
+                .ExecuteUpdateAsync(setters => setters.SetProperty(
+                    u => u.TokenVersion, u => u.TokenVersion + 1), HttpContext.RequestAborted);
+            if (updated > 0)
+            {
+                AddAuthAudit(user, expired ? AuditActions.SessionExpired : AuditActions.Logout, $"User #{id}");
+                await db.SaveChangesAsync(HttpContext.RequestAborted);
+            }
+
+            await transaction.CommitAsync(HttpContext.RequestAborted);
         }
 
         return Ok(new
@@ -128,13 +132,8 @@ public class AuthController(
 
         if (user != null)
         {
-            var token = Convert.ToHexString(
-                RandomNumberGenerator.GetBytes(32));
-
-            user.ResetTokenHash = Hash(token);
-
-            user.ResetTokenExpiry =
-                DateTime.UtcNow.AddMinutes(30);
+            var token = PasswordResetLink.Issue(
+                user, TimeSpan.FromMinutes(PasswordResetLink.RecoveryMinutes));
 
             await db.SaveChangesAsync();
 
@@ -170,7 +169,7 @@ public async Task<IActionResult> ValidateResetToken(
         });
     }
 
-    var hash = Hash(token);
+    var hash = PasswordResetLink.Hash(token);
 
     var valid = await db.Users.AnyAsync(
         u => u.ResetTokenHash == hash
@@ -199,7 +198,7 @@ public async Task<IActionResult> ValidateResetToken(
     public async Task<IActionResult> ResetPassword(
         ResetPasswordRequest request)
     {
-        var hash = Hash(request.Token);
+        var hash = PasswordResetLink.Hash(request.Token);
 
         var user = await db.Users
             .FirstOrDefaultAsync(
@@ -220,6 +219,7 @@ public async Task<IActionResult> ValidateResetToken(
         var passwordHash = hasher.HashPassword(
             user, request.NewPassword);
 
+        await using var transaction = await db.Database.BeginTransactionAsync(HttpContext.RequestAborted);
         var updated = await db.Users
             .Where(u => u.Id == user.Id
     && u.Status == "Active"
@@ -241,16 +241,33 @@ public async Task<IActionResult> ValidateResetToken(
                 message = "Reset link is no longer valid."
             });
 
+        AddAuthAudit(user, AuditActions.ResetPassword, $"User #{user.Id}");
+        await db.SaveChangesAsync(HttpContext.RequestAborted);
+        await transaction.CommitAsync(HttpContext.RequestAborted);
+
         return Ok(new
         {
             message = "Password reset successfully."
         });
     }
 
-    private static string Hash(string token)
+    private async Task<IActionResult> RejectLoginAsync(User? user, string message)
     {
-        return Convert.ToHexString(
-            SHA256.HashData(
-                Encoding.UTF8.GetBytes(token)));
+        AddAuthAudit(user, AuditActions.Login, "Authentication", "Failed");
+        await db.SaveChangesAsync(HttpContext.RequestAborted);
+        return Unauthorized(new { message });
     }
+
+    private void AddAuthAudit(User? user, string action, string resource, string status = "Success")
+    {
+        db.AuditLogs.Add(new AuditLog
+        {
+            User = user?.Name ?? "Unknown user",
+            Action = action,
+            Resource = resource,
+            Status = status,
+            Timestamp = DateTime.UtcNow
+        });
+    }
+
 }

@@ -1,0 +1,4 @@
+.zone-dashboard > section:not(.chart-card) > h3 {
+  margin: 0 0 8px;
+  font-size: 0.9rem;
+}

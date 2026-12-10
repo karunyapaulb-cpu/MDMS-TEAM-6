@@ -1,3 +1,4 @@
+import { useTranslation } from "react-i18next";
 import { useState } from "react";
 import Input from "./Input";
 
@@ -14,6 +15,7 @@ export default function PasswordInput({
   onChange,
   error,
 }: Props) {
+  const { t } = useTranslation();
   const [show, setShow] = useState(false);
 
   return (
@@ -27,7 +29,8 @@ export default function PasswordInput({
         required
       />
 
-      <button type="button" onClick={() => setShow(!show)}>
+      <button type="button" aria-label={t(show ? "Hide password" : "Show password")}
+        aria-pressed={show} onClick={() => setShow((visible) => !visible)}>
         {show ? "Hide" : "Show"}
       </button>
     </div>

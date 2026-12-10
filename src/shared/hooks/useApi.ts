@@ -1,75 +1,93 @@
+import apiError from "../utils/apiError";
 import {
   useCallback,
   useEffect,
   useState,
 } from "react";
 
+interface ApiResponse<T> {
+  data: T;
+}
+
 interface ApiState<T> {
-  request: () => Promise<{ data: T }>;
-  version: number;
   data: T | null;
   error: string;
+  request: () => Promise<ApiResponse<T>>;
+  version: number;
 }
 
 export default function useApi<T>(
-  request: () => Promise<{ data: T }>
+  request: () => Promise<ApiResponse<T>>,
 ) {
-  const [version, setVersion] = useState(0);
+  const [version, setVersion] =
+    useState(0);
 
   const [result, setResult] =
     useState<ApiState<T> | null>(null);
 
-  const loading =
-    result === null ||
-    result.request !== request ||
-    result.version !== version;
-
-  const data = result?.data ?? null;
-  const error = loading ? "" : result?.error ?? "";
-
   const refetch = useCallback(() => {
-    setVersion((v) => v + 1);
+    setVersion((previous) => previous + 1);
   }, []);
 
   useEffect(() => {
     let active = true;
 
-    async function load() {
-      try {
-        const response = await request();
+    request()
+      .then(({ data }) => {
+        if (!active) return;
 
-        if (active) {
-          setResult({
-            request,
-            version,
-            data: response.data,
-            error: "",
-          });
-        }
-      } catch (err) {
-        console.error(err);
+        setResult({
+          data,
+          error: "",
+          request,
+          version,
+        });
+      })
+      .catch((err: unknown) => {
+        if (!active) return;
 
-        if (active) {
-          setResult({
-            request,
-            version,
-            data: null,
-            error: "Unable to load data. Check the API.",
-          });
-        }
-      }
-    }
+        const message = apiError(err, "Unable to load data.");
 
-    void load();
+        setResult((previous) => ({
+          data:
+            previous?.request === request
+              ? previous.data
+              : null,
+          error: message,
+          request,
+          version,
+        }));
+      });
 
     return () => {
       active = false;
     };
   }, [request, version]);
 
+  const sameRequest =
+    result?.request === request;
+
+  const refreshing =
+    !sameRequest ||
+    result?.version !== version;
+
+  const data =
+    sameRequest
+      ? result?.data ?? null
+      : null;
+
+  const loading =
+    refreshing && data === null;
+
+  const error =
+    sameRequest && !refreshing
+      ? result?.error ?? ""
+      : "";
+
   return {
     data,
     loading,
+    refreshing,
     error,
     refetch,
   };

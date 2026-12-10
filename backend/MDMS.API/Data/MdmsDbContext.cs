@@ -45,16 +45,37 @@ public class MdmsDbContext : DbContext
     public DbSet<NotificationDelivery> NotificationDeliveries
         => Set<NotificationDelivery>();
 
+    public DbSet<RolePermission> RolePermissions => Set<RolePermission>();
+
     protected override void OnModelCreating(
         ModelBuilder model)
     {
         base.OnModelCreating(model);
+
+        model.Entity<AuditLog>().HasIndex(a => a.Timestamp);
+        model.Entity<Notification>().HasIndex(n => new { n.UserId, n.IsRead, n.Timestamp });
+        model.Entity<Alert>().HasIndex(a => new { a.ZoneId, a.Status, a.Timestamp });
+        model.Entity<Bill>().HasIndex(b => b.UserId);
+        model.Entity<Payment>().HasIndex(p => p.UserId);
+        model.Entity<Bill>().HasIndex(b => new { b.UserId, b.Month });
+        model.Entity<Payment>().HasIndex(p => new { p.UserId, p.Timestamp });
+
+        model.Entity<RolePermission>(entity =>
+        {
+            entity.Property(x => x.Role).HasMaxLength(30).IsRequired();
+            entity.Property(x => x.Permission).HasMaxLength(100).IsRequired();
+            entity.HasIndex(x => new { x.Role, x.Permission }).IsUnique();
+        });
+
+        // USER RELATIONSHIPS
 
         model.Entity<User>()
             .HasOne<Zone>()
             .WithMany()
             .HasForeignKey(x => x.ZoneId)
             .OnDelete(DeleteBehavior.Restrict);
+
+        // METER RELATIONSHIPS
 
         model.Entity<Meter>()
             .HasOne<Zone>()
@@ -72,6 +93,8 @@ public class MdmsDbContext : DbContext
             .HasIndex(x => x.MeterNumber)
             .IsUnique();
 
+        // BILL RELATIONSHIPS
+
         model.Entity<Bill>()
             .HasOne<User>()
             .WithMany()
@@ -82,10 +105,14 @@ public class MdmsDbContext : DbContext
             .WithMany()
             .HasForeignKey(x => x.BillId);
 
+        // READING RELATIONSHIPS
+
         model.Entity<Reading>()
             .HasOne<Meter>()
             .WithMany()
             .HasForeignKey(x => x.MeterId);
+
+        // DECIMAL PRECISION
 
         model.Entity<Bill>()
             .Property(x => x.Amount)
@@ -94,6 +121,8 @@ public class MdmsDbContext : DbContext
         model.Entity<BillDay>()
             .Property(x => x.Cost)
             .HasPrecision(18, 2);
+
+        // PASSWORD RESET TOKENS
 
         model.Entity<PasswordResetToken>()
             .Property(t => t.TokenHash)
@@ -109,7 +138,9 @@ public class MdmsDbContext : DbContext
             .WithMany()
             .HasForeignKey(t => t.UserId);
 
+        // ==========================================
         // PHASE 3: BILLING
+        // ==========================================
 
         model.Entity<Bill>()
             .HasOne<Meter>()
@@ -146,32 +177,47 @@ public class MdmsDbContext : DbContext
             .Property(x => x.LateFee)
             .HasPrecision(18, 2);
 
+        // ==========================================
         // PHASE 3: PAYMENTS
+        // ==========================================
 
-        model.Entity<Payment>()
-            .HasOne<Bill>()
-            .WithMany()
-            .HasForeignKey(x => x.BillId)
-            .OnDelete(DeleteBehavior.Restrict);
+        model.Entity<Payment>(entity =>
+        {
+            entity.Property(p => p.Amount)
+                .HasPrecision(18, 2);
 
-        model.Entity<Payment>()
-            .Property(x => x.Amount)
-            .HasPrecision(18, 2);
+            entity.Property(p => p.Method)
+                .HasMaxLength(30);
 
-        model.Entity<Payment>()
-            .Property(x => x.TransactionId)
-            .HasMaxLength(100);
+            entity.Property(p => p.Status)
+                .HasMaxLength(20);
 
-        model.Entity<Payment>()
-            .HasIndex(x => x.TransactionId)
-            .IsUnique();
+            entity.Property(p => p.TransactionId)
+                .HasMaxLength(100);
 
-        model.Entity<Payment>()
-            .HasIndex(x => x.BillId)
-            .IsUnique()
-            .HasFilter("[Status] = 'Success'");
+            entity.HasIndex(p => p.TransactionId)
+                .IsUnique();
 
+            // Only one successful payment per bill.
+
+            entity.HasIndex(p => p.BillId)
+                .IsUnique()
+                .HasFilter("[Status] = 'Success'");
+
+            entity.HasOne<Bill>()
+                .WithMany()
+                .HasForeignKey(p => p.BillId)
+                .OnDelete(DeleteBehavior.Restrict);
+
+            entity.HasOne<User>()
+                .WithMany()
+                .HasForeignKey(p => p.UserId)
+                .OnDelete(DeleteBehavior.Restrict);
+        });
+
+        // ==========================================
         // PHASE 3: READING PERFORMANCE
+        // ==========================================
 
         model.Entity<Reading>()
             .HasIndex(x => new
@@ -180,14 +226,25 @@ public class MdmsDbContext : DbContext
                 x.Date
             });
 
+        // ==========================================
         // PHASE 3: ALERTS
+        // ==========================================
 
-        model.Entity<Alert>()
-            .Property(x => x.Rule)
-            .HasMaxLength(100);
+        model.Entity<Alert>(entity =>
+        {
+            entity.Property(x => x.Rule)
+                .HasMaxLength(100);
 
-        model.Entity<Alert>()
-            .HasIndex(x => new
+            entity.Property(x => x.Status)
+                .HasMaxLength(20);
+
+            entity.Property(x => x.ResolutionNote)
+                .HasMaxLength(1000);
+
+            // Prevent duplicate unresolved alerts
+            // for the same meter and rule.
+
+            entity.HasIndex(x => new
             {
                 x.MeterId,
                 x.Rule
@@ -195,24 +252,47 @@ public class MdmsDbContext : DbContext
             .IsUnique()
             .HasFilter(
                 "[Rule] <> '' AND [Status] <> 'Resolved'");
+        });
 
+        // ==========================================
         // PHASE 3: NOTIFICATION DELIVERY
+        // ==========================================
 
-        model.Entity<NotificationDelivery>()
-            .HasOne<Notification>()
-            .WithMany()
-            .HasForeignKey(x => x.NotificationId);
+        model.Entity<NotificationDelivery>(entity =>
+{
+    entity.HasOne<Notification>()
+        .WithMany()
+        .HasForeignKey(x => x.NotificationId)
+        .OnDelete(DeleteBehavior.Cascade);
 
-        model.Entity<NotificationDelivery>()
-            .Property(x => x.Channel)
-            .HasMaxLength(30);
+    entity.Property(x => x.Channel)
+        .HasMaxLength(30);
 
-        model.Entity<NotificationDelivery>()
-            .HasIndex(x => new
-            {
-                x.NotificationId,
-                x.Channel
-            })
-            .IsUnique();
+    entity.Property(x => x.Status)
+        .HasMaxLength(20);
+
+    entity.Property(x => x.Recipient)
+        .HasMaxLength(320);
+
+    entity.Property(x => x.ErrorMessage)
+        .HasMaxLength(1000);
+
+    entity.HasIndex(x => new
+    {
+        x.NotificationId,
+        x.Channel
+    })
+    .IsUnique();
+});
+        model.Entity<Notification>(entity =>
+{
+    entity.Property(x => x.DeduplicationKey)
+        .HasMaxLength(150);
+
+    entity.HasIndex(x => x.DeduplicationKey)
+        .IsUnique()
+        .HasFilter("[DeduplicationKey] IS NOT NULL");
+});
     }
+
 }

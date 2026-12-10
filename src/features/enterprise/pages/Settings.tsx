@@ -1,3 +1,4 @@
+import ErrorState from "../../../shared/components/ErrorState";
 import { useCallback } from "react";
 
 import PageHeader from "../../../shared/components/PageHeader";
@@ -23,7 +24,7 @@ export default function Settings() {
         subtitle="Manage global system policies and preferences"
       />
 
-      {settings.error && <p role="alert">{settings.error}</p>}
+      {settings.error && <ErrorState message={settings.error} onRetry={settings.refetch} />}
 
       {!settings.data ? (
         settings.loading ? (
@@ -32,7 +33,11 @@ export default function Settings() {
       ) : (
         <SettingsEditor
           initialValues={settings.data}
-          save={saveEnterpriseSettings}
+          save={async (values) => {
+            const response = await saveEnterpriseSettings(values);
+            window.dispatchEvent(new Event("mdms-policies-changed"));
+            return response;
+          }}
         >
           {(values, update) => (
             <>
@@ -57,7 +62,7 @@ export default function Settings() {
                 <input
                   type="number"
                   required
-                  min={5}
+                  min={1}
                   max={1440}
                   value={values.autoLogoutMinutes}
                   onChange={(e) =>
@@ -116,11 +121,6 @@ export default function Settings() {
                 >
                   <option value="INR">INR</option>
 
-                  <option value="USD">USD</option>
-
-                  <option value="EUR">EUR</option>
-
-                  <option value="GBP">GBP</option>
                 </select>
               </div>
             </>

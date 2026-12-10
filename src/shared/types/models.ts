@@ -22,6 +22,8 @@ export interface User {
   zoneId: number | null;
   status: string;
   meterCount?: number;
+  createdAt?: string;
+  deactivatedAt?: string | null;
 }
 
 export interface Meter {
@@ -52,10 +54,16 @@ export interface Alert {
   id: number;
   zoneId: number;
   meterId: number;
+  rule: string;
   message: string;
   severity: string;
   status: string;
   timestamp: string;
+  isRead: boolean;
+
+  changedByUserId?: number | null;
+  changedAt?: string | null;
+  resolutionNote?: string | null;
 }
 
 export interface Notification {
@@ -132,4 +140,57 @@ export interface EnterpriseDashboardData {
   totalMeters: number;
   criticalAlerts: number;
   recentAlerts: Alert[];
+}
+// PHASE 3 - BILLING
+
+export interface Bill {
+  id: number;
+  userId: number;
+  meterId?: number | null;
+  month: string;
+  units?: number;
+  energyCharge?: number;
+  fixedCharge?: number;
+  tax?: number;
+  lateFee?: number;
+  amount: number;
+  dueDate: string;
+  status: string;
+  paidOn: string | null;
+  generatedAt?: string | null;
+}
+
+export interface BillDay {
+  id: number;
+  billId: number;
+  date: string;
+  reading: number;
+  consumption: number;
+  cost: number;
+}
+
+export type PaymentMethod = "UPI" | "Card" | "Net Banking";
+
+export interface Payment {
+  id: number;
+  billId: number;
+  userId: number;
+  amount: number;
+  method: PaymentMethod;
+  status: string;
+  transactionId: string;
+  timestamp: string;
+}
+
+export interface PaymentRequest {
+  billId: number;
+  method: PaymentMethod;
+}
+
+export interface PaymentResult {
+  success: boolean;
+  message: string;
+  paymentId: number | null;
+  transactionId: string | null;
+  amount: number;
 }

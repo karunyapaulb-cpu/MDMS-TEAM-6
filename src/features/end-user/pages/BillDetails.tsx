@@ -1,26 +1,37 @@
-import { useCallback, useState } from "react";
+import ErrorState from "../../../shared/components/ErrorState";
+import useFormatters from "../../../shared/hooks/useFormatters";
+import { lazy, Suspense, useCallback, useState } from "react";
 import { useParams } from "react-router-dom";
 
 import { getBillDetails } from "../services/billService";
 
+import BillChargeBreakdown from "../components/BillChargeBreakdown";
+
 import StatCard from "../../../shared/components/StatCard";
-import PageHeader from "../../../shared/components/PageHeader";
 import DataTable from "../../../shared/components/DataTable";
+import PageHeader from "../../../shared/components/PageHeader";
 import Loader from "../../../shared/components/Loader";
 
+import { getBillPayment } from "../services/paymentService";
+
+import downloadReceipt from "../utils/downloadReceipt";
+import useApi from "../../../shared/hooks/useApi";
 import generatePdf from "../../../shared/utils/generatePdf";
 import apiError from "../../../shared/utils/apiError";
-import useApi from "../../../shared/hooks/useApi";
+
+const PaymentModal = lazy(() => import("../components/PaymentModal"));
 
 export default function BillDetails() {
+  const { money, calendarDate, month } = useFormatters();
   const { billId } = useParams();
-  const id = Number(billId);
 
+  const id = Number(billId);
+  const [paymentOpen, setPaymentOpen] = useState(false);
+
+  const [receiptLoading, setReceiptLoading] = useState(false);
   const [downloadError, setDownloadError] = useState("");
 
-  // Fetch bill details using shared API hook
-
-  const { data, loading, error } = useApi(
+  const { data, loading, error, refetch } = useApi(
     useCallback(() => {
       if (!Number.isInteger(id) || id <= 0) {
         return Promise.reject(new Error("Invalid bill ID."));
@@ -30,12 +41,10 @@ export default function BillDetails() {
     }, [id]),
   );
 
-  // Loading and error handling
-
   if (loading) return <Loader />;
 
   if (error) {
-    return <p role="alert">{error}</p>;
+    return <ErrorState message={error} onRetry={refetch} />;
   }
 
   if (!data?.bill) {
@@ -45,61 +54,105 @@ export default function BillDetails() {
   const bill = data.bill;
   const days = data.days ?? [];
 
-  // Download bill as PDF
+  const dailyUnits = days.reduce((total, day) => total + day.consumption, 0);
+
+  const dailyTotal = days.reduce((total, day) => total + day.cost, 0);
+
+  // DOWNLOAD BILL PDF
 
   function downloadBill() {
     setDownloadError("");
 
     try {
+      const details = [
+        `Bill ID: ${bill.id}`,
+        `Billing Month: ${bill.month.slice(0, 7)}`,
+        `Due Date: ${bill.dueDate.slice(0, 10)}`,
+        `Status: ${bill.status}`,
+      ];
+
+      if (bill.generatedAt) {
+        details.push(
+          `Meter ID: ${bill.meterId ?? "-"}`,
+
+          `Total Consumption: ${(bill.units ?? 0).toFixed(2)} kWh`,
+
+          `Energy Charge: INR ${(bill.energyCharge ?? 0).toFixed(2)}`,
+
+          `Fixed Charge: INR ${(bill.fixedCharge ?? 0).toFixed(2)}`,
+
+          `Electricity Tax: INR ${(bill.tax ?? 0).toFixed(2)}`,
+
+          `Late Fee: INR ${(bill.lateFee ?? 0).toFixed(2)}`,
+        );
+      }
+
+      details.push(`Total Amount: INR ${bill.amount.toFixed(2)}`);
+
       generatePdf(
         "Electricity Bill",
 
         ["Date", "Reading", "Consumption (kWh)", "Cost (INR)"],
 
-        days.map((day) => [
-          day.date.slice(0, 10),
-          day.reading,
-          day.consumption,
-          day.cost.toFixed(2),
-        ]),
+        [
+          ...days.map((day) => [
+            day.date.slice(0, 10),
+            day.reading.toFixed(2),
+            day.consumption.toFixed(2),
+            day.cost.toFixed(2),
+          ]),
+
+          ["TOTAL", "", dailyUnits.toFixed(2), dailyTotal.toFixed(2)],
+        ],
 
         `bill-${bill.id}.pdf`,
 
-        [
-          `Bill Month: ${bill.month.slice(0, 7)}`,
-          `Amount: INR ${bill.amount.toFixed(2)}`,
-          `Due Date: ${bill.dueDate.slice(0, 10)}`,
-          `Status: ${bill.status}`,
-        ],
+        details,
       );
     } catch (err) {
       setDownloadError(apiError(err));
     }
   }
+  async function downloadPaymentReceipt() {
+    if (receiptLoading) return;
 
-  // Print bill
+    setReceiptLoading(true);
+    setDownloadError("");
 
-  function printBill() {
-    window.print();
+    try {
+      const { data } = await getBillPayment(bill.id);
+
+      downloadReceipt(data);
+    } catch (err) {
+      setDownloadError(apiError(err));
+    } finally {
+      setReceiptLoading(false);
+    }
   }
-
   return (
     <section className="bill-details">
-      <PageHeader title="Bill details" />
+      <PageHeader
+        title="Bill details"
+        subtitle="View your electricity bill and daily consumption"
+      />
 
-      {/* Bill summary */}
+      {/* BILL SUMMARY */}
 
       <div className="stats-grid">
-        <StatCard label="Billing month" value={bill.month.slice(0, 7)} />
+        <StatCard label="Billing month" value={month(bill.month)} />
 
-        <StatCard label="Total amount" value={`₹${bill.amount.toFixed(2)}`} />
+        <StatCard label="Total amount" value={money(bill.amount)} />
 
-        <StatCard label="Due date" value={bill.dueDate.slice(0, 10)} />
+        <StatCard label="Due date" value={calendarDate(bill.dueDate)} />
 
         <StatCard label="Status" value={bill.status} />
       </div>
 
-      {/* Daily bill breakdown */}
+      {/* PHASE 3 CHARGE BREAKDOWN */}
+
+      <BillChargeBreakdown bill={bill} calculation={data.calculationDetails} />
+
+      {/* DAILY CONSUMPTION TABLE */}
 
       <h3>Daily consumption breakdown</h3>
 
@@ -109,24 +162,32 @@ export default function BillDetails() {
         columns={[
           {
             header: "Date",
-            render: (d) => d.date.slice(0, 10),
+            render: (day) => day.date.slice(0, 10),
           },
           {
             header: "Reading",
-            render: (d) => d.reading,
+            render: (day) => day.reading.toFixed(2),
           },
           {
             header: "Consumption (kWh)",
-            render: (d) => d.consumption,
+            render: (day) => day.consumption.toFixed(2),
           },
           {
             header: "Cost",
-            render: (d) => `₹${d.cost.toFixed(2)}`,
+            render: (day) => money(day.cost),
           },
         ]}
       />
 
-      {/* PDF generation errors */}
+      {/* DAILY TOTALS */}
+
+      <div className="bill-daily-total">
+        <strong>Total consumption: {dailyUnits.toFixed(2)} kWh</strong>
+
+        <strong>Total daily cost: {money(dailyTotal)}</strong>
+      </div>
+
+      {/* ERROR MESSAGE */}
 
       {downloadError && (
         <p className="no-print" role="alert">
@@ -134,21 +195,52 @@ export default function BillDetails() {
         </p>
       )}
 
-      {/* Bill actions */}
+      {/* BILL ACTIONS */}
 
       <div className="tabs no-print">
         <button type="button" onClick={downloadBill}>
           Download PDF
         </button>
 
-        <button type="button" onClick={printBill}>
+        <button type="button" onClick={() => window.print()}>
           Print
         </button>
 
-        <button type="button" disabled>
-          Pay now
-        </button>
+        {bill.status === "Paid" ? (
+          <>
+            <button type="button" disabled>
+              Already paid
+            </button>
+
+            <button
+              type="button"
+              disabled={receiptLoading}
+              onClick={downloadPaymentReceipt}
+            >
+              {receiptLoading ? "Downloading..." : "Download receipt"}
+            </button>
+          </>
+        ) : (
+          <button
+            type="button"
+            disabled={bill.status !== "Pending" && bill.status !== "Overdue"}
+            onClick={() => setPaymentOpen(true)}
+          >
+            Pay now
+          </button>
+        )}
       </div>
+      {paymentOpen && (
+        <Suspense fallback={<Loader />}>
+        <PaymentModal
+          bill={bill}
+          onClose={() => setPaymentOpen(false)}
+          onPaid={() => {
+            refetch();
+          }}
+        />
+        </Suspense>
+      )}
     </section>
   );
 }

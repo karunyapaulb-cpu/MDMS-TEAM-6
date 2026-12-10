@@ -1,10 +1,12 @@
-import { useTranslation } from "react-i18next";
-import { useCallback, useId } from "react";
+import ErrorState from "./ErrorState";
+import EmptyState from "./EmptyState";
+import { POLLING_INTERVAL } from "../constants/appConstants";
+import { memo, useCallback, useId } from "react";
 
 import {
   ResponsiveContainer,
-  Area,
   AreaChart,
+  Area,
   XAxis,
   YAxis,
   Tooltip,
@@ -12,9 +14,14 @@ import {
 } from "recharts";
 
 import useApi from "../hooks/useApi";
+
+import usePolling from "../hooks/usePolling";
+
 import Skeleton from "./Skeleton";
 
-import { getCalculatedConsumption } from "../../services/mdmsService";
+import {
+  getCalculatedConsumption,
+} from "../../services/mdmsService";
 
 interface Props {
   range: string;
@@ -22,19 +29,20 @@ interface Props {
   userId?: number;
   meterId?: number;
   endDate?: string;
+  height?: number | `${number}%`;
+  color?: string;
 }
 
-export default function CalculatedUsageChart({
+function CalculatedUsageChart({
   range,
   zoneId,
   userId,
   meterId,
   endDate,
+  height = 300,
+  color = "var(--chart-violet)",
 }: Props) {
-  const { t } = useTranslation();
   const fillId = useId();
-  // Fetch calculated consumption
-
   const usage = useApi(
     useCallback(
       () =>
@@ -45,56 +53,88 @@ export default function CalculatedUsageChart({
           meterId,
           endDate,
         }),
-      [range, zoneId, userId, meterId, endDate],
+      [
+        range,
+        zoneId,
+        userId,
+        meterId,
+        endDate,
+      ],
     ),
   );
 
-  // Loading state
+  usePolling(
+    usage.refetch,
+    POLLING_INTERVAL.LIVE,
+    !usage.refreshing,
+  );
 
   if (usage.loading) {
     return <Skeleton />;
   }
 
-  // Error handling
-
-  if (usage.error) {
-    return <p role="alert">{usage.error}</p>;
+  if (usage.error && !usage.data) {
+    return <ErrorState message={usage.error} onRetry={usage.refetch} />;
   }
-
-  // Empty state
-
-  if (!usage.data?.length) {
-    return <p>No consumption data available.</p>;
-  }
-
-  // Render consumption chart
 
   return (
-    <div className="workspace-chart">
-      <ResponsiveContainer width="100%" height="100%">
-        <AreaChart data={usage.data}>
+    <>
+      <div className="live-chart-header">
+        <span className="live-indicator">
+          <span className="live-dot" />
+          Auto-refresh
+        </span>
+
+        {usage.refreshing && (
+          <small>Updating...</small>
+        )}
+      </div>
+
+      {usage.error && <ErrorState message={usage.error} onRetry={usage.refetch} stale />}
+
+      {usage.data?.length ? <ResponsiveContainer
+        width="100%"
+        height={height}
+      >
+        <AreaChart
+          data={usage.data ?? []}
+          margin={{ top: 8, right: 12 }}
+        >
           <defs>
-            <linearGradient id={fillId} x1="0" y1="0" x2="0" y2="1">
-              <stop offset="0%" stopColor="var(--dashboard-chart-blue)" stopOpacity={0.44} />
-              <stop offset="100%" stopColor="var(--dashboard-chart-violet)" stopOpacity={0.07} />
+            <linearGradient id={fillId} x1="0" x2="0" y1="0" y2="1">
+              <stop offset="0%" stopColor={color} stopOpacity={0.32} />
+              <stop offset="100%" stopColor={color} stopOpacity={0.03} />
             </linearGradient>
           </defs>
-          <CartesianGrid strokeDasharray="3 3" />
-          <XAxis dataKey="label" height={25} minTickGap={12} />
-          <YAxis width={48} />
-          <Tooltip formatter={(value) => `${value} kWh`} />
+          <CartesianGrid
+            strokeDasharray="3 3"
+          />
+
+          <XAxis dataKey="label" />
+
+          <YAxis unit=" kWh" width={76} />
+
+          <Tooltip
+            formatter={(value) => [
+              `${Number(value ?? 0).toFixed(2)} kWh`,
+              "Consumption",
+            ]}
+          />
 
           <Area
             type="monotone"
             dataKey="value"
-            name={t("Consumption")}
-            stroke="var(--dashboard-chart-blue)"
+            name="Consumption"
+            stroke={color}
+            strokeWidth={2.5}
             fill={`url(#${fillId})`}
-            strokeWidth={2}
-            dot={{ r: 3, fill: "var(--surface)", strokeWidth: 2 }}
+            dot={{ r: 3, fill: "var(--surface)" }}
+            isAnimationActive={false}
           />
         </AreaChart>
-      </ResponsiveContainer>
-    </div>
+      </ResponsiveContainer> : <EmptyState />}
+    </>
   );
 }
+
+export default memo(CalculatedUsageChart);

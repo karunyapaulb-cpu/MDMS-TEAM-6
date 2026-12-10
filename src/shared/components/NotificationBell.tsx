@@ -1,5 +1,12 @@
-import { useCallback, useEffect, useState } from "react";
+import useFormatters from "../hooks/useFormatters";
+import { useCallback, useEffect, useId, useRef, useState } from "react";
 
+import { Bell } from "lucide-react";
+import { useTranslation } from "react-i18next";
+
+import "./notification-bell.css";
+
+import usePolling from "../hooks/usePolling";
 import useApi from "../hooks/useApi";
 
 import {
@@ -11,15 +18,29 @@ import {
 import apiError from "../utils/apiError";
 
 export default function NotificationBell() {
+  const { dateTime } = useFormatters();
+  const { t } = useTranslation();
+
+  const root = useRef<HTMLDivElement>(null);
+  const trigger = useRef<HTMLButtonElement>(null);
+
+  const panelId = useId();
+
   const [open, setOpen] = useState(false);
-
   const [error, setError] = useState("");
-
   const [saving, setSaving] = useState(false);
+
+  // RETRIEVE NOTIFICATIONS
 
   const inbox = useApi(useCallback(() => getInbox({ pageSize: 5 }), []));
 
-  const { refetch } = inbox;
+  const { refetch, refreshing } = inbox;
+
+  // LIVE NOTIFICATION UPDATES
+
+  usePolling(refetch, 10000, !refreshing && !saving);
+
+  // REFRESH WHEN NOTIFICATIONS CHANGE
 
   useEffect(() => {
     window.addEventListener("mdms-notifications-changed", refetch);
@@ -28,6 +49,40 @@ export default function NotificationBell() {
       window.removeEventListener("mdms-notifications-changed", refetch);
     };
   }, [refetch]);
+
+  // CLOSE DROPDOWN ON OUTSIDE CLICK OR ESCAPE
+
+  useEffect(() => {
+    if (!open) return;
+
+    function dismissOutside(event: PointerEvent) {
+      if (
+        event.target instanceof Node &&
+        !root.current?.contains(event.target)
+      ) {
+        setOpen(false);
+      }
+    }
+
+    function dismissOnEscape(event: KeyboardEvent) {
+      if (event.key === "Escape") {
+        setOpen(false);
+        trigger.current?.focus();
+      }
+    }
+
+    document.addEventListener("pointerdown", dismissOutside);
+
+    document.addEventListener("keydown", dismissOnEscape);
+
+    return () => {
+      document.removeEventListener("pointerdown", dismissOutside);
+
+      document.removeEventListener("keydown", dismissOnEscape);
+    };
+  }, [open]);
+
+  // MARK ONE NOTIFICATION AS READ
 
   async function markRead(id: number) {
     setSaving(true);
@@ -42,6 +97,8 @@ export default function NotificationBell() {
     }
   }
 
+  // MARK ALL NOTIFICATIONS AS READ
+
   async function markAll() {
     setSaving(true);
     setError("");
@@ -55,59 +112,111 @@ export default function NotificationBell() {
     }
   }
 
+  const unreadCount = inbox.data?.unreadCount ?? 0;
+
   return (
-    <div className="notification-bell">
+    <div ref={root} className="notification-bell">
       <button
-        aria-label="Notifications"
+        ref={trigger}
+        type="button"
+        className="notification-trigger"
+        aria-label={
+          unreadCount
+            ? t("Notifications ({{count}} unread)", {
+                count: unreadCount,
+              })
+            : t("Notifications")
+        }
         aria-expanded={open}
+        aria-controls={open ? panelId : undefined}
         onClick={() => {
-          if (!open) refetch();
+          if (!open) {
+            setError("");
+
+            if (!refreshing) {
+              refetch();
+            }
+          }
+
           setOpen(!open);
         }}
       >
-        🔔
-        {(inbox.data?.unreadCount ?? 0) > 0 && (
-          <span className="notification-count">{inbox.data?.unreadCount}</span>
+        <Bell aria-hidden="true" />
+
+        {unreadCount > 0 && (
+          <span className="notification-count" aria-hidden="true">
+            {unreadCount > 99 ? "99+" : unreadCount}
+          </span>
         )}
       </button>
 
       {open && (
-        <div className="notification-dropdown">
-          <h3>Notifications</h3>
+        <section
+          id={panelId}
+          className="notification-dropdown"
+          aria-labelledby={`${panelId}-title`}
+        >
+          <div className="notification-heading">
+            <h3 id={`${panelId}-title`}>{t("Notifications")}</h3>
 
-          <button disabled={saving} onClick={markAll}>
-            Mark all as read
-          </button>
-
-          {error && <p>{error}</p>}
-
-          {inbox.error && <p>{inbox.error}</p>}
-
-          {inbox.loading && !inbox.data && <p>Loading...</p>}
-
-          {inbox.data?.items.length === 0 && <p>No notifications.</p>}
-
-          {inbox.data?.items.map((item) => (
-            <div
-              key={item.id}
-              className={
-                item.isRead ? "notification-item" : "notification-item unread"
-              }
+            <button
+              type="button"
+              disabled={saving || !unreadCount}
+              onClick={markAll}
             >
-              <strong>{item.type}</strong>
+              {t("Mark all as read")}
+            </button>
+          </div>
 
-              <p>{item.message}</p>
+          <div className="notification-feed">
+            {(error || inbox.error) && (
+              <p className="notification-error" role="alert">
+                {t(error || inbox.error || "")}
+              </p>
+            )}
 
-              <small>{new Date(item.timestamp).toLocaleString()}</small>
+            {inbox.loading && !inbox.data && (
+              <p role="status">{t("Loading...")}</p>
+            )}
 
-              {!item.isRead && (
-                <button disabled={saving} onClick={() => markRead(item.id)}>
-                  Mark as read
-                </button>
-              )}
-            </div>
-          ))}
-        </div>
+            {inbox.data?.items.length === 0 && <p>{t("No notifications.")}</p>}
+
+            {!!inbox.data?.items.length && (
+              <ul className="notification-list">
+                {inbox.data.items.map((item) => (
+                  <li
+                    key={item.id}
+                    className={
+                      item.isRead
+                        ? "notification-item"
+                        : "notification-item unread"
+                    }
+                  >
+                    <strong>{t(item.type)}</strong>
+
+                    <p>{item.message}</p>
+
+                    <div className="notification-meta">
+                      <time dateTime={item.timestamp}>
+                        {dateTime(item.timestamp)}
+                      </time>
+
+                      {!item.isRead && (
+                        <button
+                          type="button"
+                          disabled={saving}
+                          onClick={() => markRead(item.id)}
+                        >
+                          {t("Mark as read")}
+                        </button>
+                      )}
+                    </div>
+                  </li>
+                ))}
+              </ul>
+            )}
+          </div>
+        </section>
       )}
     </div>
   );

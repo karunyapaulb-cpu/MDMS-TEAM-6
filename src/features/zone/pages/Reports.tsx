@@ -10,8 +10,11 @@ import Toast from "../../../shared/components/Toast";
 import Skeleton from "../../../shared/components/Skeleton";
 import ReadingUsageTrend from "../../../shared/components/ReadingUsageTrend";
 import type { UsageGrouping } from "../../../shared/components/ReadingUsageTrend";
-
-import { exportReadingReport, getReadingReport } from "../../../services/reportService";
+import usePolling from "../../../shared/hooks/usePolling";
+import {
+  exportReadingReport,
+  getReadingReport,
+} from "../../../services/reportService";
 
 import useApi from "../../../shared/hooks/useApi";
 import apiError from "../../../shared/utils/apiError";
@@ -28,13 +31,29 @@ export default function Reports() {
 
   // Filter states
 
-  const [from, setFrom] = useState("2026-11-01");
+  const [from, setFrom] = useState(() => {
+  const now = new Date();
+
+  return new Date(
+    Date.UTC(
+      now.getUTCFullYear(),
+      now.getUTCMonth(),
+      1,
+    ),
+  ).toISOString().slice(0, 10);
+});
   const [to, setTo] = useState(date);
   const [meter, setMeter] = useState("");
   const [grouping, setGrouping] = useState<UsageGrouping>("Week");
   const [page, setPage] = useState(1);
   const loadTrendReadings = useCallback(
-    () => getReadingReport(from, to, Number(meter) || undefined, zoneId ?? undefined),
+    () =>
+      getReadingReport(
+        from,
+        to,
+        Number(meter) || undefined,
+        zoneId ?? undefined,
+      ),
     [from, to, meter, zoneId],
   );
 
@@ -73,6 +92,7 @@ export default function Reports() {
       );
     }, [zoneId, from, to, page, meter]),
   );
+  usePolling(readings.refetch, 10000, page === 1 && !readings.refreshing);
 
   // Generate CSV or PDF report
 
@@ -209,8 +229,13 @@ export default function Reports() {
 
         <label className="form-field">
           <span>{t("Group chart by")}</span>
-          <select value={chartGrouping} onChange={(e) => setGrouping(e.target.value as UsageGrouping)}>
-            <option value="Hour" disabled={from !== to}>{t("Hour")}</option>
+          <select
+            value={chartGrouping}
+            onChange={(e) => setGrouping(e.target.value as UsageGrouping)}
+          >
+            <option value="Hour" disabled={from !== to}>
+              {t("Hour")}
+            </option>
             <option value="Day">{t("Day")}</option>
             <option value="Week">{t("Week")}</option>
             <option value="Month">{t("Month")}</option>
@@ -225,6 +250,7 @@ export default function Reports() {
       <div className="workspace-panels workspace-panels--wide-table">
         <ChartCard title="Energy usage trend">
           <ReadingUsageTrend
+            color="var(--chart-violet)"
             grouping={chartGrouping}
             loadReadings={loadTrendReadings}
             maxDays={367}
@@ -233,13 +259,14 @@ export default function Reports() {
           />
         </ChartCard>
         <section>
-          {readings.error && <p role="alert">{readings.error}</p>}
 
           <DataTable
             title="Reading summary"
             rows={readings.data?.items ?? []}
             rowKey={(r) => r.id}
             loading={readings.loading}
+            error={readings.error}
+            onRetry={readings.refetch}
             page={page}
             total={readings.data?.total ?? 0}
             onPageChange={setPage}

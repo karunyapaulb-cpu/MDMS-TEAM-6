@@ -126,6 +126,20 @@ public class SettingsController(
     public async Task<IActionResult> UpdateEnterpriseSettings(
         EnterpriseSettingsRequest request)
     {
+        var timeZone = request.TimeZone.Trim();
+        if (!TimeZoneInfo.TryFindSystemTimeZoneById(timeZone, out var zone) ||
+            (!zone.HasIanaId && timeZone != "UTC"))
+        {
+            return BadRequest(new { message = "Invalid time zone. Use an IANA time zone." });
+        }
+
+        var language = request.Language.Trim();
+        if (language is not ("English" or "Kannada" or "Hindi"))
+            return BadRequest(new { message = "Unsupported language." });
+
+        if (request.Currency.Trim() != "INR")
+            return BadRequest(new { message = "The current billing system supports INR." });
+
         var settings = await db.Settings
             .FirstOrDefaultAsync(
                 s => s.ZoneId == null);
@@ -143,16 +157,16 @@ public class SettingsController(
             request.AuditRetentionDays;
 
         settings.TimeZone =
-            request.TimeZone.Trim();
+            timeZone;
 
         settings.Language =
-            request.Language.Trim();
+            language;
 
         settings.Currency =
             request.Currency.Trim();
 
         audit.Add(
-            "Update",
+            AuditActions.UpdateSettings,
             "Enterprise Settings");
 
         await db.SaveChangesAsync();

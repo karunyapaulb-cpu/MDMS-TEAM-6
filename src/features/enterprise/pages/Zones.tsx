@@ -1,4 +1,5 @@
-import { useCallback, useState } from "react";
+import useDebouncedValue from "../../../shared/hooks/useDebouncedValue";
+import { useMemo, useCallback, useState } from "react";
 import { Link } from "react-router-dom";
 
 import PageHeader from "../../../shared/components/PageHeader";
@@ -85,18 +86,20 @@ export default function Zones() {
 
   // Fetch paginated zones from backend
 
+  const searchPage = useMemo(() => ({ search, page }), [search, page]);
+  const { search: requestSearch, page: requestPage } = useDebouncedValue(searchPage);
   const zones = useApi(
     useCallback(
       () =>
         getPagedZones({
-          search,
+          search: requestSearch,
           status,
-          page,
+          page: requestPage,
           pageSize,
           sortBy,
           sortDirection,
         }),
-      [search, status, page, sortBy, sortDirection],
+      [requestSearch, status, requestPage, sortBy, sortDirection],
     ),
   );
 
@@ -134,7 +137,7 @@ export default function Zones() {
 
   // Create or update zone
 
-  async function saveZone() {
+  async function saveZone(form: CreateZoneRequest) {
     if (saving) return;
 
     setSaving(true);
@@ -321,13 +324,12 @@ export default function Zones() {
 
       {error && <p role="alert">{error}</p>}
 
-      {zones.error && <p role="alert">{zones.error}</p>}
 
       {impactLoading && <p>Checking affected meters and users...</p>}
 
       {/* Filters and Add Zone button */}
 
-      <div className="toolbar">
+      <div className="toolbar responsive-toolbar">
         <select value={status} onChange={(e) => setStatus(e.target.value)}>
           <option value="">All statuses</option>
 
@@ -352,6 +354,10 @@ export default function Zones() {
         columns={columns}
         rowKey={(zone) => zone.id}
         loading={zones.loading}
+        error={zones.error}
+        onRetry={zones.refetch}
+        sortKey={sortBy}
+        sortDirection={sortDirection}
         total={zones.data?.total ?? 0}
         page={zones.data?.page ?? page}
         pageSize={pageSize}
@@ -421,7 +427,7 @@ export default function Zones() {
 
         {confirmation?.nextStatus === "Active" && (
           <p>
-            Existing deactivated users and meters must be activated separately.
+            This restores users and meters that were deactivated by the zone.
           </p>
         )}
 

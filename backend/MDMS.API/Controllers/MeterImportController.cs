@@ -98,6 +98,7 @@ public class MeterImportController(
         return results;
     }
 
+    [RequirePermission(PermissionCatalog.ImportMeters)]
     [HttpPost("preview")]
     public async Task<IActionResult> Preview(
         MeterImportRequest request)
@@ -122,6 +123,7 @@ public class MeterImportController(
         return Ok(results);
     }
 
+    [RequirePermission(PermissionCatalog.ImportMeters)]
     [HttpPost("confirm")]
     public async Task<IActionResult> Import(
         MeterImportRequest request)

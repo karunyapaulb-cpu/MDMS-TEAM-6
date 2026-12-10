@@ -1,30 +1,17 @@
 import API from "./http";
-import { getPagedAuditLogs } from "./tableService";
+import type { AuditLog } from "../shared/types/models";
+import { formatDateTime } from "../shared/utils/formatters";
+import { getPolicies } from "./policyService";
 
 import type { TableQuery } from "./tableService";
 
 import generatePdf from "../shared/utils/generatePdf";
 
 export async function exportAuditPdf(filters: TableQuery) {
-  const first = await getPagedAuditLogs({
-    ...filters,
-    page: 1,
-    pageSize: 100,
+  const policy = await getPolicies();
+  const { data: rows } = await API.get<AuditLog[]>("/exports/audit-logs", {
+    params: { ...filters, pdfData: true },
   });
-
-  const rows = [...first.data.items];
-
-  const pages = Math.ceil(first.data.total / 100);
-
-  for (let page = 2; page <= pages; page++) {
-    const response = await getPagedAuditLogs({
-      ...filters,
-      page,
-      pageSize: 100,
-    });
-
-    rows.push(...response.data.items);
-  }
 
   generatePdf(
     "Audit Logs",
@@ -34,7 +21,7 @@ export async function exportAuditPdf(filters: TableQuery) {
       row.action,
       row.resource,
       row.status,
-      new Date(row.timestamp).toLocaleString(),
+      formatDateTime(row.timestamp, policy),
     ]),
     "audit-logs.pdf",
   );

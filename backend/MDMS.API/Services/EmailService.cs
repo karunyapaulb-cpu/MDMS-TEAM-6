@@ -18,11 +18,14 @@ public class EmailService
         string subject,
         string body)
     {
+        var host = GetRequiredSetting("Smtp:Host");
+        var username = GetRequiredSetting("Smtp:Username");
+        var password = GetRequiredSetting("Smtp:Password");
         var message = new MimeMessage();
 
         message.From.Add(new MailboxAddress(
             _config["Smtp:FromName"] ?? "MDMS",
-            _config["Smtp:From"]!));
+            GetRequiredSetting("Smtp:From")));
 
         message.To.Add(MailboxAddress.Parse(recipient));
 
@@ -36,25 +39,31 @@ public class EmailService
         using var client = new SmtpClient();
 
         await client.ConnectAsync(
-            _config["Smtp:Host"],
+            host,
             int.Parse(_config["Smtp:Port"] ?? "587"),
             SecureSocketOptions.StartTls);
 
-        await client.AuthenticateAsync(
-            _config["Smtp:Username"],
-            _config["Smtp:Password"]);
+        await client.AuthenticateAsync(username, password);
 
         await client.SendAsync(message);
 
         await client.DisconnectAsync(true);
     }
 
-    public Task SendCredentialsAsync(
+    private string GetRequiredSetting(string key)
+    {
+        var value = _config[key];
+        return !string.IsNullOrWhiteSpace(value)
+            ? value
+            : throw new InvalidOperationException($"Missing configuration setting: {key}.");
+    }
+
+    public Task SendPasswordSetupAsync(
         string email,
         string name,
-        string password)
+        string token)
     {
-        var url = _config["Frontend:BaseUrl"];
+        var url = GetRequiredSetting("Frontend:BaseUrl").TrimEnd('/');
 
         return SendAsync(
             email,
@@ -64,12 +73,12 @@ public class EmailService
 
             Your MDMS account has been created.
 
-            Email: {email}
-            Temporary password: {password}
+            Set your password using this link:
 
-            Login: {url}/login
+            {url}/reset-password/{token}?setup=1
 
-            Please change your password after logging in.
+            The link expires after {PasswordResetLink.SetupHours} hours and can only be used once.
+            If it expires, use Forgot password on the sign-in page to request a new link.
 
             Regards,
             MDMS Team
@@ -80,7 +89,7 @@ public class EmailService
         string email,
         string token)
     {
-        var url = _config["Frontend:BaseUrl"];
+        var url = GetRequiredSetting("Frontend:BaseUrl").TrimEnd('/');
 
         return SendAsync(
             email,
@@ -92,7 +101,7 @@ public class EmailService
 
             {url}/reset-password/{token}
 
-            This link expires after 30 minutes
+            This link expires after {PasswordResetLink.RecoveryMinutes} minutes
             and can only be used once.
 
             If you did not request this reset,

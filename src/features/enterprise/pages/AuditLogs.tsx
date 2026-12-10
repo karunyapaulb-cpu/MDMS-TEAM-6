@@ -1,3 +1,5 @@
+import useDebouncedValue from "../../../shared/hooks/useDebouncedValue";
+import useFormatters from "../../../shared/hooks/useFormatters";
 import { useCallback, useState } from "react";
 
 import PageHeader from "../../../shared/components/PageHeader";
@@ -10,12 +12,14 @@ import useApi from "../../../shared/hooks/useApi";
 import { getAuditLogs } from "../services/enterpriseService";
 
 export default function AuditLogs() {
+  const { dateTime } = useFormatters();
   const [user, setUser] = useState("");
   const [status, setStatus] = useState("");
   const [date, setDate] = useState("");
 
-  const { data, loading, error } = useApi(
-    useCallback(() => getAuditLogs(user, status, date), [user, status, date]),
+  const queryUser = useDebouncedValue(user);
+  const { data, loading, error, refetch } = useApi(
+    useCallback(() => getAuditLogs(queryUser, status, date), [queryUser, status, date]),
   );
 
   return (
@@ -25,7 +29,7 @@ export default function AuditLogs() {
         subtitle="Track system activities and administrative actions"
       />
 
-      <div className="filter-bar">
+      <div className="filter-bar responsive-toolbar">
         <Input
           label="User"
           value={user}
@@ -62,17 +66,18 @@ export default function AuditLogs() {
         </button>
       </div>
 
-      {error && <p>{error}</p>}
 
       <DataTable
         rows={data ?? []}
         rowKey={(log) => log.id}
         loading={loading}
+        error={error}
+        onRetry={refetch}
         columns={[
           { header: "Log ID", render: (l) => l.id },
           {
             header: "Timestamp",
-            render: (l) => new Date(l.timestamp).toLocaleString("en-IN"),
+            render: (l) => dateTime(l.timestamp),
             sortValue: (l) => l.timestamp,
           },
           { header: "User", render: (l) => l.user },

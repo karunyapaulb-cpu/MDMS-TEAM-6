@@ -1,14 +1,20 @@
+import useFormatters from "../hooks/useFormatters";
 import { useCallback, useState } from "react";
 
 import DataTable from "./DataTable";
 import type { Column } from "./DataTable";
 import StatusBadge from "./StatusBadge";
 import Select from "./Select";
+import AlertStatusDialog from "./AlertStatusDialog";
 
 import useApi from "../hooks/useApi";
+import usePolling from "../hooks/usePolling";
+import useAuth from "../../features/auth/hooks/useAuth";
+
 import { getAlerts, getZones } from "../../services/mdmsService";
 
 import type { Alert } from "../types/models";
+import type { AlertStatus } from "../../services/alertService";
 
 export default function AlertTable({
   zoneId,
@@ -17,9 +23,24 @@ export default function AlertTable({
   zoneId?: number;
   enterprise?: boolean;
 }) {
+  const { dateTime } = useFormatters();
+  const { user } = useAuth();
+
+  const canManageAlerts = !enterprise && user?.role === "ZoneAdmin";
+
   const [severity, setSeverity] = useState("");
   const [status, setStatus] = useState("");
   const [selectedZone, setSelectedZone] = useState("");
+
+  // ALERT STATUS DIALOG
+
+  const [selectedAlert, setSelectedAlert] = useState<{
+    id: number;
+    message: string;
+    status: AlertStatus;
+  } | null>(null);
+
+  // FETCH ALERTS
 
   const request = useCallback(
     () =>
@@ -31,14 +52,36 @@ export default function AlertTable({
     [zoneId, enterprise, selectedZone, severity, status],
   );
 
-  const { data, loading, error } = useApi(request);
+  const { data, loading, error, refetch, refreshing } = useApi(request);
+
+  // LIVE ALERT UPDATES
+
+  usePolling(refetch, 10000, !refreshing && selectedAlert === null);
+
+  // FETCH ZONES
 
   const zones = useApi(useCallback(() => getZones(), []));
 
+  // TABLE COLUMNS
+
   const columns: Column<Alert>[] = [
-    { header: "ID", render: (a) => a.id },
-    { header: "Meter", render: (a) => a.meterId },
-    { header: "Message", render: (a) => a.message },
+    {
+      header: "ID",
+      render: (a) => a.id,
+    },
+    {
+      header: "Meter",
+      render: (a) => a.meterId,
+    },
+    {
+      header: "Rule",
+      render: (a) =>
+        a.rule ? a.rule.replace(/([a-z])([A-Z])/g, "$1 $2") : "Legacy",
+    },
+    {
+      header: "Message",
+      render: (a) => a.message,
+    },
     {
       header: "Severity",
       render: (a) => <StatusBadge status={a.severity} />,
@@ -49,9 +92,20 @@ export default function AlertTable({
     },
     {
       header: "Time",
-      render: (a) => new Date(a.timestamp).toLocaleString("en-IN"),
+      render: (a) => dateTime(a.timestamp),
+    },
+    {
+      header: "Resolution note",
+      render: (a) => a.resolutionNote || "—",
+    },
+    {
+      header: "Last updated",
+      render: (a) =>
+        a.changedAt ? dateTime(a.changedAt) : "—",
     },
   ];
+
+  // ENTERPRISE: SHOW ZONE COLUMN
 
   if (enterprise) {
     columns.splice(1, 0, {
@@ -61,16 +115,83 @@ export default function AlertTable({
     });
   }
 
+  // ZONE ADMIN: ALERT MANAGEMENT ACTIONS
+
+  if (canManageAlerts) {
+    columns.push({
+      header: "Actions",
+
+      render: (a) => {
+        if (a.status === "Open") {
+          return (
+            <button
+              type="button"
+              className="alert-action-primary"
+              onClick={() =>
+                setSelectedAlert({
+                  id: a.id,
+                  message: a.message,
+                  status: "Acknowledged",
+                })
+              }
+            >
+              Acknowledge
+            </button>
+          );
+        }
+
+        if (a.status === "Acknowledged") {
+          return (
+            <button
+              type="button"
+              className="alert-action-resolve"
+              onClick={() =>
+                setSelectedAlert({
+                  id: a.id,
+                  message: a.message,
+                  status: "Resolved",
+                })
+              }
+            >
+              Resolve
+            </button>
+          );
+        }
+
+        return <span>—</span>;
+      },
+    });
+  }
+
   return (
     <>
-      <div className="filter-bar">
+      {/* LIVE UPDATE INDICATOR */}
+
+      <div className="live-chart-header">
+        <span className="live-indicator">
+          <span className="live-dot" />
+
+          {selectedAlert
+            ? "Live updates paused"
+            : refreshing
+              ? "Updating..."
+              : "Live updates"}
+        </span>
+      </div>
+
+      {/* FILTERS */}
+
+      <div className="filter-bar responsive-toolbar">
         {enterprise && (
           <Select
             label="Zone"
             value={selectedZone}
             onChange={(e) => setSelectedZone(e.target.value)}
             options={[
-              { value: "", label: "All zones" },
+              {
+                value: "",
+                label: "All zones",
+              },
               ...(zones.data ?? []).map((z) => ({
                 value: String(z.id),
                 label: z.name,
@@ -84,9 +205,18 @@ export default function AlertTable({
           value={severity}
           onChange={(e) => setSeverity(e.target.value)}
           options={[
-            { value: "", label: "All severities" },
-            { value: "Critical", label: "Critical" },
-            { value: "Warning", label: "Warning" },
+            {
+              value: "",
+              label: "All severities",
+            },
+            {
+              value: "Critical",
+              label: "Critical",
+            },
+            {
+              value: "Warning",
+              label: "Warning",
+            },
           ]}
         />
 
@@ -95,21 +225,54 @@ export default function AlertTable({
           value={status}
           onChange={(e) => setStatus(e.target.value)}
           options={[
-            { value: "", label: "All statuses" },
-            { value: "Pending", label: "Pending" },
-            { value: "Resolved", label: "Resolved" },
+            {
+              value: "",
+              label: "All statuses",
+            },
+            {
+              value: "Open",
+              label: "Open",
+            },
+            {
+              value: "Acknowledged",
+              label: "Acknowledged",
+            },
+            {
+              value: "Resolved",
+              label: "Resolved",
+            },
           ]}
         />
       </div>
 
-      {error && <p className="error">{error}</p>}
+      {/* ERROR MESSAGE */}
+
+
+      {/* ALERT TABLE */}
 
       <DataTable
         rows={data ?? []}
         columns={columns}
         rowKey={(a) => a.id}
         loading={loading}
+        error={error}
+        onRetry={refetch}
       />
+
+      {/* ACKNOWLEDGE / RESOLVE DIALOG */}
+
+      {canManageAlerts && selectedAlert && (
+        <AlertStatusDialog
+          alertId={selectedAlert.id}
+          message={selectedAlert.message}
+          status={selectedAlert.status}
+          onClose={() => setSelectedAlert(null)}
+          onSuccess={() => {
+            setSelectedAlert(null);
+            refetch();
+          }}
+        />
+      )}
     </>
   );
 }

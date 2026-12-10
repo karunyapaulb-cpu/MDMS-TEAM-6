@@ -18,8 +18,6 @@ export default function RoleGuard({ roles }: Props) {
     return <Navigate to="/login" replace />;
   }
 
-  console.log("Logged-in role:", user.role);
-  console.log("Allowed roles:", roles);
 
   if (!roles.includes(user.role)) {
     return <Navigate to="/access-denied" replace />;

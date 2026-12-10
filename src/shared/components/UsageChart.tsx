@@ -1,4 +1,4 @@
-import { useId } from "react";
+import { memo, useId } from "react";
 import { useTranslation } from "react-i18next";
 import {
   ResponsiveContainer,
@@ -21,14 +21,16 @@ interface Props {
   compare?: boolean;
   currentLabel?: string;
   previousLabel?: string;
+  color?: string;
 }
 
-export default function UsageChart({
+function UsageChart({
   data,
   type = "line",
   compare = false,
   currentLabel = "Current consumption",
   previousLabel = "Previous consumption",
+  color = "var(--chart-teal)",
 }: Props) {
   const { t } = useTranslation();
   const fillId = useId();
@@ -44,8 +46,8 @@ export default function UsageChart({
           <BarChart data={data}>
             <defs>
               <linearGradient id={fillId} x1="0" y1="0" x2="0" y2="1">
-                <stop offset="0%" stopColor="var(--dashboard-chart-blue)" />
-                <stop offset="100%" stopColor="var(--dashboard-chart-violet)" />
+                <stop offset="0%" stopColor={color} />
+                <stop offset="100%" stopColor={color} stopOpacity={0.68} />
               </linearGradient>
             </defs>
             <CartesianGrid strokeDasharray="3 3" vertical={false} />
@@ -64,7 +66,7 @@ export default function UsageChart({
             />
 
             {compare && (
-              <Bar dataKey="previous" name={t(previousLabel)} fill="#0e9f95" radius={[4, 4, 0, 0]} maxBarSize={42} />
+              <Bar dataKey="previous" name={t(previousLabel)} fill="var(--chart-amber)" radius={[4, 4, 0, 0]} maxBarSize={42} />
             )}
           </BarChart>
         ) : (
@@ -79,7 +81,7 @@ export default function UsageChart({
               type="monotone"
               dataKey="current"
               name={t(currentLabel)}
-              stroke="var(--dashboard-chart-blue)"
+              stroke={color}
               strokeWidth={3}
             />
 
@@ -88,7 +90,7 @@ export default function UsageChart({
                 type="monotone"
                 dataKey="previous"
                 name={t(previousLabel)}
-                stroke="#0e9f95"
+                stroke="var(--chart-amber)"
                 strokeWidth={2}
                 strokeDasharray="5 5"
               />
@@ -99,3 +101,5 @@ export default function UsageChart({
     </div>
   );
 }
+
+export default memo(UsageChart);

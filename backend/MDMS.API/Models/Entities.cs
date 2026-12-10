@@ -28,6 +28,9 @@ public class Zone
     public DateTime CreatedAt { get; set; } = DateTime.UtcNow;
     public DateTime? DeactivatedAt { get; set; }
 
+    [JsonIgnore]
+    public string? DeactivatedBy { get; set; }
+
     public bool EmailEnabled { get; set; } = true;
     public bool SmsEnabled { get; set; } = true;
 
@@ -56,6 +59,9 @@ public class Meter
     public int ZoneId { get; set; }
     public string Address { get; set; } = "";
     public string Status { get; set; } = "Active";
+
+    [JsonIgnore]
+    public string? DeactivatedBy { get; set; }
     public DateTime InstalledDate { get; set; }
     public string TariffCategory { get; set; } = "";
     public double LastReading { get; set; }
@@ -147,6 +153,7 @@ public class Notification
     public string Message { get; set; } = "";
     public bool IsRead { get; set; }
     public DateTime Timestamp { get; set; }
+    public string? DeduplicationKey { get; set; }
 }
 
 public class AuditLog
@@ -195,6 +202,8 @@ public class Payment
 
     public int BillId { get; set; }
 
+    public int UserId { get; set; }
+
     public decimal Amount { get; set; }
 
     public string Method { get; set; } = "";
@@ -214,10 +223,19 @@ public class NotificationDelivery
     public int NotificationId { get; set; }
 
     public string Channel { get; set; } = "";
+    public string Recipient { get; set; } = "";
 
     public string Status { get; set; } = "Pending";
 
     public DateTime? SentAt { get; set; }
 
     public string? ErrorMessage { get; set; }
+}
+
+public class RolePermission
+{
+    public int Id { get; set; }
+    public string Role { get; set; } = "";
+    public string Permission { get; set; } = "";
+    public bool Allowed { get; set; } = true;
 }

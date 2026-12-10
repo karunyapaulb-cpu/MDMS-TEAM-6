@@ -18,7 +18,9 @@ namespace MDMS.API.Controllers;
 [Route("api/exports")]
 public class ExportsController(
     MdmsDbContext db,
-    CurrentUserService current)
+    CurrentUserService current,
+    EnterprisePolicyService policies,
+    AuditService audit)
     : ControllerBase
 {
     // Generate CSV file
@@ -84,6 +86,7 @@ public class ExportsController(
     // Accessible only to Zone Admin
 
     [Authorize(Roles = "ZoneAdmin")]
+    [RequirePermission(PermissionCatalog.ExportReports)]
     [HttpGet("meters")]
     public async Task<IActionResult> ExportMeters(
         string? search,
@@ -93,7 +96,7 @@ public class ExportsController(
             return Forbid();
 
         var query =
-            from meter in db.Meters
+            from meter in db.Meters.AsNoTracking()
             join user in db.Users
                 on meter.UserId equals user.Id
             where meter.ZoneId == current.ZoneId
@@ -134,7 +137,7 @@ public class ExportsController(
 
         // Generate CSV
 
-        return CsvFile(
+        var file = CsvFile(
             rows.Select(m => new
             {
                 MeterNumber = SafeCell(m.MeterNumber),
@@ -153,21 +156,29 @@ public class ExportsController(
                 m.LastReading
             }),
             "meters.csv");
+        audit.Add(AuditActions.Export, "Meter CSV report");
+        await db.SaveChangesAsync(HttpContext.RequestAborted);
+        return file;
     }
 
     // Export filtered audit logs
     // Accessible only to Enterprise Admin
 
     [Authorize(Roles = "Enterprise")]
+    [RequirePermission(PermissionCatalog.ExportReports)]
     [HttpGet("audit-logs")]
     public async Task<IActionResult> ExportAuditLogs(
         string? search,
         string? status,
         string? user,
         string? action,
-        DateTime? date)
+        DateTime? date,
+        bool pdfData = false,
+        string sortBy = "timestamp",
+        string sortDirection = "desc")
     {
-        var query = db.AuditLogs.AsQueryable();
+        var cutoff = await policies.GetAuditCutoffAsync(HttpContext.RequestAborted);
+        var query = db.AuditLogs.AsNoTracking().Where(a => a.Timestamp >= cutoff);
 
         // Search filter
 
@@ -217,13 +228,25 @@ public class ExportsController(
 
         // Fetch all matching audit logs
 
-        var rows = await query
-            .OrderByDescending(a => a.Timestamp)
-            .ToListAsync();
+        var ascending = sortDirection == "asc";
+        var sorted = sortBy switch
+        {
+            "user" => ascending ? query.OrderBy(a => a.User) : query.OrderByDescending(a => a.User),
+            "action" => ascending ? query.OrderBy(a => a.Action) : query.OrderByDescending(a => a.Action),
+            "resource" => ascending ? query.OrderBy(a => a.Resource) : query.OrderByDescending(a => a.Resource),
+            "status" => ascending ? query.OrderBy(a => a.Status) : query.OrderByDescending(a => a.Status),
+            _ => ascending ? query.OrderBy(a => a.Timestamp) : query.OrderByDescending(a => a.Timestamp)
+        };
+        var rows = await sorted.ThenBy(a => a.Id).ToListAsync(HttpContext.RequestAborted);
 
-        // Generate CSV
+        if (pdfData)
+        {
+            audit.Add(AuditActions.Export, "Audit log PDF report data");
+            await db.SaveChangesAsync(HttpContext.RequestAborted);
+            return Ok(rows);
+        }
 
-        return CsvFile(
+        var file = CsvFile(
             rows.Select(a => new
             {
                 User = SafeCell(a.User),
@@ -237,5 +260,8 @@ public class ExportsController(
                 a.Timestamp
             }),
             "audit-logs.csv");
+        audit.Add(AuditActions.Export, "Audit log CSV report");
+        await db.SaveChangesAsync(HttpContext.RequestAborted);
+        return file;
     }
 }

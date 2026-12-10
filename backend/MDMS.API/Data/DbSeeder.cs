@@ -167,10 +167,10 @@ public static class DbSeeder
             db.Settings.Add(new Setting
             {
                 ZoneId = zone.Id,
-                HighConsumption = 30,
-                LowConsumption = 2,
-                AbnormalFrequency = 5,
-                InactiveDuration = 24,
+                HighConsumption = 3,
+                LowConsumption = 0.1,
+                AbnormalFrequency = 10,
+                InactiveDuration = 7,
                 EmailEnabled = true,
                 SmsEnabled = true
             });
@@ -235,40 +235,121 @@ public static class DbSeeder
             meter.LastReading = Math.Round(value, 2);
         }
 
-        // STEP 49.2
-        // Generate 24 alerts across all four zones
+        // PHASE 3: SEED ALERTS
+
+        // Track unresolved alerts to prevent duplicate
+        // meter and rule combinations.
+
+        var unresolvedAlerts =
+            new HashSet<(int MeterId, string Rule)>();
+
         for (int i = 0; i < 24; i++)
         {
-            // Select zones in rotation
+            // Distribute alerts across all zones.
+
             var zone = zones[i % zones.Count];
 
-            // Retrieve only meters belonging to that zone
             var zoneMeters = meters
                 .Where(x => x.ZoneId == zone.Id)
                 .ToList();
 
-            // Select a random meter from the selected zone
             var meter = zoneMeters[
                 random.Next(zoneMeters.Count)];
+
+            // Assign alert rule.
+
+            string rule = ((i / zones.Count + i % zones.Count) % 4) switch
+            {
+                0 => "HighConsumption",
+                1 => "LowConsumption",
+                2 => "AbnormalFrequency",
+                _ => "InactiveMeter"
+            };
+
+            // Assign alert message.
+
+            string message = rule switch
+            {
+                "HighConsumption" =>
+                    "Consumption exceeds the configured threshold.",
+
+                "LowConsumption" =>
+                    "Consumption is below the configured threshold.",
+
+                "AbnormalFrequency" =>
+                    "Abnormal meter reading frequency detected.",
+
+                "InactiveMeter" =>
+                    "No recent readings received from meter.",
+
+                _ => "Meter alert detected."
+            };
+
+            // Assign severity.
+
+            string severity =
+                rule == "HighConsumption" ||
+                rule == "InactiveMeter"
+                    ? "Critical"
+                    : "Warning";
+
+            // Generate different alert lifecycle statuses.
+
+            string status = ((i / zones.Count) % 3) switch
+            {
+                0 => "Open",
+                1 => "Acknowledged",
+                _ => "Resolved"
+            };
+
+            // Prevent duplicate unresolved alerts.
+
+            if (status != "Resolved")
+            {
+                if (!unresolvedAlerts.Add((meter.Id, rule)))
+                {
+                    status = "Resolved";
+                }
+            }
+
+            var timestamp = today.AddHours(-i);
+
+            var zoneAdmin = admins.FirstOrDefault(a =>
+                a.Role == "ZoneAdmin" &&
+                a.ZoneId == zone.Id);
 
             db.Alerts.Add(new Alert
             {
                 MeterId = meter.Id,
                 ZoneId = meter.ZoneId,
 
-                Message = i % 2 == 0
-                    ? "High consumption"
-                    : "Abnormal reading",
+                Rule = rule,
+                Message = message,
+                Severity = severity,
+                Status = status,
 
-                Severity = i % 3 == 0
-                    ? "Critical"
-                    : "Warning",
+                Timestamp = timestamp,
 
-                Status = (i / zones.Count) % 4 == 0
-                    ? "Resolved"
-                    : "Pending",
+                IsRead = status != "Open",
 
-                Timestamp = today.AddHours(-i)
+                ChangedByUserId = status == "Open"
+                    ? null
+                    : zoneAdmin?.Id,
+
+                ChangedAt = status == "Open"
+                    ? null
+                    : timestamp.AddMinutes(5),
+
+                ResolutionNote = status switch
+                {
+                    "Acknowledged" =>
+                        "Alert reviewed. Investigation in progress.",
+
+                    "Resolved" =>
+                        "Meter inspected and issue resolved.",
+
+                    _ => null
+                }
             });
         }
 

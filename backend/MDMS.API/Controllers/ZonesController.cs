@@ -112,8 +112,6 @@ public class ZonesController(
             });
         }
 
-        var password = PasswordGenerator.Generate();
-
         await using var transaction =
             await db.Database.BeginTransactionAsync();
 
@@ -150,7 +148,10 @@ public class ZonesController(
         admin.PasswordHash =
             passwordHasher.HashPassword(
                 admin,
-                password);
+                PasswordGenerator.Generate());
+
+        var setupToken = PasswordResetLink.Issue(
+            admin, TimeSpan.FromHours(PasswordResetLink.SetupHours));
 
         db.Users.Add(admin);
 
@@ -184,10 +185,10 @@ public class ZonesController(
 
         try
         {
-            await emailService.SendCredentialsAsync(
+            await emailService.SendPasswordSetupAsync(
                 admin.Email,
                 admin.Name,
-                password);
+                setupToken);
         }
         catch (Exception ex)
         {
@@ -195,7 +196,7 @@ public class ZonesController(
 
             logger.LogError(
                 ex,
-                "Credentials email failed for admin {UserId}",
+                "Password setup email failed for admin {UserId}",
                 admin.Id);
         }
 
@@ -207,8 +208,8 @@ public class ZonesController(
             emailSent,
 
             message = emailSent
-                ? "Zone created and admin credentials sent."
-                : "Zone created, but email failed. The admin can use forgot password."
+                ? "Zone created and the administrator's password setup link sent."
+                : "Zone created, but the setup email failed. The administrator can use Forgot password to request a link."
         });
     }
 
@@ -294,6 +295,7 @@ public class ZonesController(
         int id,
         StatusRequest request)
     {
+        await using var transaction = await db.Database.BeginTransactionAsync(System.Data.IsolationLevel.Serializable);
         var zone = await db.Zones.FindAsync(id);
 
         if (zone == null)
@@ -332,6 +334,7 @@ public class ZonesController(
             foreach (var meter in meters)
             {
                 meter.Status = "Deactivated";
+                meter.DeactivatedBy = AccountStatus.Zone;
             }
 
             affectedMeters = meters.Count;
@@ -339,25 +342,35 @@ public class ZonesController(
             var users = await db.Users
                 .Where(u =>
                     u.ZoneId == id &&
+                    u.Role != "Enterprise" &&
                     u.Status == "Active")
                 .ToListAsync();
 
             foreach (var user in users)
-            {
-                user.Status = "Deactivated";
-
-                user.DeactivatedAt =
-                    DateTime.UtcNow;
-
-                user.SecurityStamp =
-                    Guid.NewGuid().ToString();
-
-                audit.Add(
-                    "Deactivate",
-                    $"User: {user.Email}");
-            }
+                AccountStatus.Set(user, "Deactivated", AccountStatus.Zone, audit);
 
             affectedUsers = users.Count;
+        }
+        else
+        {
+            var users = await db.Users.Where(u => u.ZoneId == id).ToListAsync();
+            foreach (var user in users.Where(u => u.Status == "Deactivated" && u.DeactivatedBy == AccountStatus.Zone))
+            {
+                AccountStatus.Set(user, "Active", null, audit);
+                affectedUsers++;
+            }
+
+            var activeOwnerIds = users.Where(u => u.Status == "Active").Select(u => u.Id).ToArray();
+            var meters = await db.Meters.Where(m => m.ZoneId == id
+                && m.Status == "Deactivated" && m.DeactivatedBy == AccountStatus.Zone
+                && activeOwnerIds.Contains(m.UserId)).ToListAsync();
+
+            foreach (var meter in meters)
+            {
+                meter.Status = "Active";
+                meter.DeactivatedBy = null;
+            }
+            affectedMeters = meters.Count;
         }
 
         audit.Add(
@@ -367,10 +380,13 @@ public class ZonesController(
             $"Zone: {zone.Name}");
 
         await db.SaveChangesAsync();
+        await transaction.CommitAsync();
 
         return Ok(new
         {
-            message = "Zone status updated successfully.",
+            message = request.Status == "Active"
+                ? $"Zone activated. Restored {affectedUsers} user account(s) and {affectedMeters} meter(s)."
+                : "Zone and its active users and meters deactivated.",
             affectedMeters,
             affectedUsers
         });

@@ -1,6 +1,7 @@
 using Microsoft.AspNetCore.Mvc;
 using Microsoft.EntityFrameworkCore;
 using MDMS.API.Data;
+using MDMS.API.Configuration;
 using Microsoft.AspNetCore.Authorization;
 using MDMS.API.Services;
 namespace MDMS.API.Controllers;
@@ -89,6 +90,26 @@ public class BillsController(
             .OrderBy(x => x.Date)
             .ToListAsync();
 
-        return Ok(new { bill, days });
+        var tariff = Tariff.Official;
+        var calculation = bill.GeneratedAt.HasValue && bill.Units >= 0
+            ? BillingCalculator.Calculate(bill.Units, tariff)
+            : null;
+        var matchesTariff = calculation != null
+            && calculation.EnergyCharge == bill.EnergyCharge
+            && calculation.FixedCharge == bill.FixedCharge
+            && calculation.Tax == bill.Tax;
+
+        return Ok(new
+        {
+            bill,
+            days,
+            calculationDetails = matchesTariff ? new
+            {
+                slabs = BillingCalculator.GetEnergySlabs(bill.Units, tariff)
+                    .Where(slab => slab.Units > 0)
+                    .ToArray(),
+                taxRate = tariff.TaxRate,
+            } : null,
+        });
     }
 }

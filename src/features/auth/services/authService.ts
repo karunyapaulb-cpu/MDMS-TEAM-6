@@ -20,6 +20,13 @@ export function forgotPassword(email: string) {
   });
 }
 
+export function logoutUser(expired: boolean) {
+  return API.post("/auth/logout", null, {
+    params: { expired },
+    timeout: 5000,
+  });
+}
+
 export function validateResetToken(token: string) {
   return API.get<{ valid: boolean }>(
     "/auth/validate-reset-token",

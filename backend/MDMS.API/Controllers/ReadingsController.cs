@@ -10,7 +10,8 @@ namespace MDMS.API.Controllers;
 [Route("api/readings")]
 public class ReadingsController(
     MdmsDbContext db,
-    CurrentUserService current)
+    CurrentUserService current,
+    EnterprisePolicyService policies)
     : ControllerBase
 {
     [HttpGet]
@@ -38,11 +39,9 @@ public class ReadingsController(
         {
             return Forbid();
         }
-        page = Math.Max(1, page);
-        pageSize = Math.Clamp(pageSize, 1, 100);
-
+        var cutoff = await policies.GetReadingCutoffAsync(HttpContext.RequestAborted);
         var query =
-            from reading in db.Readings
+            from reading in db.Readings.AsNoTracking().Where(r => r.Date >= cutoff)
             join meter in db.Meters
                 on reading.MeterId equals meter.Id
             select new
@@ -74,15 +73,9 @@ public class ReadingsController(
             query = query.Where(
                 x => x.Date < to.Value.Date.AddDays(1));
 
-        var total = await query.CountAsync();
-
-        var items = await query
+        return Ok(await query
             .OrderByDescending(x => x.Date)
             .ThenBy(x => x.Id)
-            .Skip((page - 1) * pageSize)
-            .Take(pageSize)
-            .ToListAsync();
-
-        return Ok(new { items, total, page, pageSize });
+            .ToPagedResultAsync(page, pageSize, HttpContext.RequestAborted));
     }
 }

@@ -64,7 +64,7 @@ export default function UserStatusChart() {
       {status.error ? (
         <p role="alert">{status.error}</p>
       ) : (
-        <>
+        <div className="user-status-content">
           <div className="user-status-plot" aria-busy={status.loading}>
             {total > 0 && (
               <ResponsiveContainer width="100%" height="100%">
@@ -101,7 +101,7 @@ export default function UserStatusChart() {
               </div>
             ))}
           </div>
-        </>
+        </div>
       )}
     </ChartCard>
   );

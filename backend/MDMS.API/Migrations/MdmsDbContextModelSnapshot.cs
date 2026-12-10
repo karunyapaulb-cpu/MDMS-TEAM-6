@@ -17,7 +17,7 @@ namespace MDMS.API.Migrations
         {
 #pragma warning disable 612, 618
             modelBuilder
-                .HasAnnotation("ProductVersion", "10.0.15")
+                .HasAnnotation("ProductVersion", "10.0.16")
                 .HasAnnotation("Relational:MaxIdentifierLength", 128);
 
             SqlServerModelBuilderExtensions.UseIdentityColumns(modelBuilder);
@@ -47,7 +47,8 @@ namespace MDMS.API.Migrations
                         .HasColumnType("int");
 
                     b.Property<string>("ResolutionNote")
-                        .HasColumnType("nvarchar(max)");
+                        .HasMaxLength(1000)
+                        .HasColumnType("nvarchar(1000)");
 
                     b.Property<string>("Rule")
                         .IsRequired()
@@ -60,7 +61,8 @@ namespace MDMS.API.Migrations
 
                     b.Property<string>("Status")
                         .IsRequired()
-                        .HasColumnType("nvarchar(max)");
+                        .HasMaxLength(20)
+                        .HasColumnType("nvarchar(20)");
 
                     b.Property<DateTime>("Timestamp")
                         .HasColumnType("datetime2");
@@ -73,6 +75,8 @@ namespace MDMS.API.Migrations
                     b.HasIndex("MeterId", "Rule")
                         .IsUnique()
                         .HasFilter("[Rule] <> '' AND [Status] <> 'Resolved'");
+
+                    b.HasIndex("ZoneId", "Status", "Timestamp");
 
                     b.ToTable("Alerts");
                 });
@@ -105,6 +109,8 @@ namespace MDMS.API.Migrations
                         .HasColumnType("nvarchar(max)");
 
                     b.HasKey("Id");
+
+                    b.HasIndex("Timestamp");
 
                     b.ToTable("AuditLogs");
                 });
@@ -171,6 +177,8 @@ namespace MDMS.API.Migrations
                         .IsUnique()
                         .HasFilter("[MeterId] IS NOT NULL");
 
+                    b.HasIndex("UserId", "Month");
+
                     b.ToTable("Bills");
                 });
 
@@ -217,6 +225,9 @@ namespace MDMS.API.Migrations
                         .IsRequired()
                         .HasColumnType("nvarchar(max)");
 
+                    b.Property<string>("DeactivatedBy")
+                        .HasColumnType("nvarchar(max)");
+
                     b.Property<DateTime>("InstalledDate")
                         .HasColumnType("datetime2");
 
@@ -261,6 +272,10 @@ namespace MDMS.API.Migrations
 
                     SqlServerPropertyBuilderExtensions.UseIdentityColumn(b.Property<int>("Id"));
 
+                    b.Property<string>("DeduplicationKey")
+                        .HasMaxLength(150)
+                        .HasColumnType("nvarchar(150)");
+
                     b.Property<bool>("IsRead")
                         .HasColumnType("bit");
 
@@ -280,6 +295,12 @@ namespace MDMS.API.Migrations
 
                     b.HasKey("Id");
 
+                    b.HasIndex("DeduplicationKey")
+                        .IsUnique()
+                        .HasFilter("[DeduplicationKey] IS NOT NULL");
+
+                    b.HasIndex("UserId", "IsRead", "Timestamp");
+
                     b.ToTable("Notifications");
                 });
 
@@ -297,17 +318,24 @@ namespace MDMS.API.Migrations
                         .HasColumnType("nvarchar(30)");
 
                     b.Property<string>("ErrorMessage")
-                        .HasColumnType("nvarchar(max)");
+                        .HasMaxLength(1000)
+                        .HasColumnType("nvarchar(1000)");
 
                     b.Property<int>("NotificationId")
                         .HasColumnType("int");
+
+                    b.Property<string>("Recipient")
+                        .IsRequired()
+                        .HasMaxLength(320)
+                        .HasColumnType("nvarchar(320)");
 
                     b.Property<DateTime?>("SentAt")
                         .HasColumnType("datetime2");
 
                     b.Property<string>("Status")
                         .IsRequired()
-                        .HasColumnType("nvarchar(max)");
+                        .HasMaxLength(20)
+                        .HasColumnType("nvarchar(20)");
 
                     b.HasKey("Id");
 
@@ -366,11 +394,13 @@ namespace MDMS.API.Migrations
 
                     b.Property<string>("Method")
                         .IsRequired()
-                        .HasColumnType("nvarchar(max)");
+                        .HasMaxLength(30)
+                        .HasColumnType("nvarchar(30)");
 
                     b.Property<string>("Status")
                         .IsRequired()
-                        .HasColumnType("nvarchar(max)");
+                        .HasMaxLength(20)
+                        .HasColumnType("nvarchar(20)");
 
                     b.Property<DateTime>("Timestamp")
                         .HasColumnType("datetime2");
@@ -380,6 +410,9 @@ namespace MDMS.API.Migrations
                         .HasMaxLength(100)
                         .HasColumnType("nvarchar(100)");
 
+                    b.Property<int>("UserId")
+                        .HasColumnType("int");
+
                     b.HasKey("Id");
 
                     b.HasIndex("BillId")
@@ -388,6 +421,10 @@ namespace MDMS.API.Migrations
 
                     b.HasIndex("TransactionId")
                         .IsUnique();
+
+                    b.HasIndex("UserId");
+
+                    b.HasIndex("UserId", "Timestamp");
 
                     b.ToTable("Payments");
                 });
@@ -421,6 +458,35 @@ namespace MDMS.API.Migrations
                     b.HasIndex("MeterId", "Date");
 
                     b.ToTable("Readings");
+                });
+
+            modelBuilder.Entity("MDMS.API.Models.RolePermission", b =>
+                {
+                    b.Property<int>("Id")
+                        .ValueGeneratedOnAdd()
+                        .HasColumnType("int");
+
+                    SqlServerPropertyBuilderExtensions.UseIdentityColumn(b.Property<int>("Id"));
+
+                    b.Property<bool>("Allowed")
+                        .HasColumnType("bit");
+
+                    b.Property<string>("Permission")
+                        .IsRequired()
+                        .HasMaxLength(100)
+                        .HasColumnType("nvarchar(100)");
+
+                    b.Property<string>("Role")
+                        .IsRequired()
+                        .HasMaxLength(30)
+                        .HasColumnType("nvarchar(30)");
+
+                    b.HasKey("Id");
+
+                    b.HasIndex("Role", "Permission")
+                        .IsUnique();
+
+                    b.ToTable("RolePermissions");
                 });
 
             modelBuilder.Entity("MDMS.API.Models.Setting", b =>
@@ -491,6 +557,9 @@ namespace MDMS.API.Migrations
 
                     b.Property<DateTime?>("DeactivatedAt")
                         .HasColumnType("datetime2");
+
+                    b.Property<string>("DeactivatedBy")
+                        .HasColumnType("nvarchar(max)");
 
                     b.Property<string>("Email")
                         .IsRequired()
@@ -649,6 +718,12 @@ namespace MDMS.API.Migrations
                     b.HasOne("MDMS.API.Models.Bill", null)
                         .WithMany()
                         .HasForeignKey("BillId")
+                        .OnDelete(DeleteBehavior.Restrict)
+                        .IsRequired();
+
+                    b.HasOne("MDMS.API.Models.User", null)
+                        .WithMany()
+                        .HasForeignKey("UserId")
                         .OnDelete(DeleteBehavior.Restrict)
                         .IsRequired();
                 });

@@ -65,7 +65,7 @@ export default function ChangePassword() {
         newPassword,
       });
 
-      logout();
+      await logout();
 
       navigate("/login", {
         replace: true,

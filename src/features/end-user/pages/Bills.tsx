@@ -1,3 +1,4 @@
+import useFormatters from "../../../shared/hooks/useFormatters";
 import { useCallback, useState } from "react";
 import { Link } from "react-router-dom";
 
@@ -11,12 +12,13 @@ import { getBills } from "../services/billService";
 import type { Bill } from "../types/bill";
 
 export default function Bills() {
+  const { money, calendarDate, month } = useFormatters();
   const [status, setStatus] = useState("");
   const [page, setPage] = useState(1);
 
-  const request = useCallback(() => getBills(3, status, page), [status, page]);
+  const request = useCallback(() => getBills(status, page), [status, page]);
 
-  const { data, loading, error } = useApi(request);
+  const { data, loading, error, refetch } = useApi(request);
 
   const bills: Bill[] = data?.items ?? [];
   const total = data?.total ?? 0;
@@ -42,14 +44,15 @@ export default function Bills() {
           </select>
         }
       />
-
-      {error ? (
-        <p className="error">{error}</p>
-      ) : (
-        <DataTable
+      <div className="payment-history-link">
+        <Link to="/user/payment-history">View payment history</Link>
+      </div>
+      <DataTable
           rows={bills}
           rowKey={(bill) => bill.id}
           loading={loading}
+          error={error}
+          onRetry={refetch}
           total={total}
           page={page}
           onPageChange={setPage}
@@ -57,19 +60,16 @@ export default function Bills() {
             {
               header: "Month",
               render: (b) =>
-                new Date(b.month).toLocaleDateString("en-IN", {
-                  month: "long",
-                  year: "numeric",
-                }),
+                month(b.month),
             },
             {
               header: "Amount",
-              render: (b) => `₹${b.amount.toFixed(2)}`,
+              render: (b) => money(b.amount),
               sortValue: (b) => b.amount,
             },
             {
               header: "Due date",
-              render: (b) => b.dueDate.slice(0, 10),
+              render: (b) => calendarDate(b.dueDate),
             },
             {
               header: "Status",
@@ -81,8 +81,7 @@ export default function Bills() {
               {bill.status === "Paid" ? "View" : "View / Pay"}
             </Link>
           )}
-        />
-      )}
+      />
 
       <p>All bills are generated on the 1st of every month.</p>
     </>

@@ -11,8 +11,20 @@ public sealed record BillCalculation(
     decimal Total
 );
 
+public sealed record EnergySlab(decimal Units, decimal Rate)
+{
+    public decimal Charge => Units * Rate;
+}
+
 public static class BillingCalculator
 {
+    public static EnergySlab[] GetEnergySlabs(decimal units, Tariff tariff) =>
+    [
+        new(Math.Min(units, tariff.Slab1Limit), tariff.Slab1Rate),
+        new(Math.Clamp(units - tariff.Slab1Limit, 0m, tariff.Slab2Limit - tariff.Slab1Limit), tariff.Slab2Rate),
+        new(Math.Max(units - tariff.Slab2Limit, 0m), tariff.Slab3Rate),
+    ];
+
     public static BillCalculation Calculate(
         decimal units,
         Tariff tariff,
@@ -25,24 +37,7 @@ public static class BillingCalculator
                 "Consumption cannot be negative.");
         }
 
-        var slab1Units = Math.Min(
-            units,
-            tariff.Slab1Limit);
-
-        var slab2Units = Math.Min(
-            Math.Max(
-                units - tariff.Slab1Limit,
-                0m),
-            tariff.Slab2Limit - tariff.Slab1Limit);
-
-        var slab3Units = Math.Max(
-            units - tariff.Slab2Limit,
-            0m);
-
-        var energy =
-            slab1Units * tariff.Slab1Rate
-            + slab2Units * tariff.Slab2Rate
-            + slab3Units * tariff.Slab3Rate;
+        var energy = GetEnergySlabs(units, tariff).Sum(slab => slab.Charge);
 
         var fixedCharge = tariff.FixedCharge;
 

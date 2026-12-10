@@ -54,6 +54,13 @@ export const getUsers = (
 
 export const getUser = (id: number) => API.get<User>(`/users/${id}`);
 
+export const getUserWithAssignments = (id: number) =>
+  API.get<{
+    user: User;
+    zone: Pick<Zone, "id" | "name"> | null;
+    meters: Pick<Meter, "id" | "meterNumber" | "status">[];
+  }>(`/users/${id}`, { params: { includeAssignments: true } });
+
 export const getMeters = (params: MeterFilters = {}) =>
   API.get<PagedResult<Meter>>("/meters", { params });
 

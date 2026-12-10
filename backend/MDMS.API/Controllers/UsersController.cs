@@ -63,7 +63,7 @@ public class UsersController(
     }
 
     [HttpGet("{id:int}")]
-    public async Task<IActionResult> GetUser(int id)
+    public async Task<IActionResult> GetUser(int id, bool includeAssignments = false)
     {
         var user = await db.Users.FindAsync(id);
 
@@ -71,15 +71,31 @@ public class UsersController(
             return NotFound();
 
         if (current.IsZoneAdmin &&
-            (user.ZoneId != current.ZoneId ||
+            (current.ZoneId == null ||
+            user.ZoneId != current.ZoneId ||
             user.Role != "Consumer"))
         {
             return Forbid();
         }
 
-        return Ok(user);
+        if (!includeAssignments)
+            return Ok(user);
+
+        var zone = await db.Zones.AsNoTracking()
+            .Where(z => z.Id == user.ZoneId)
+            .Select(z => new { z.Id, z.Name })
+            .SingleOrDefaultAsync();
+
+        var meters = await db.Meters.AsNoTracking()
+            .Where(m => m.UserId == user.Id && m.ZoneId == user.ZoneId)
+            .OrderBy(m => m.MeterNumber)
+            .Select(m => new { m.Id, m.MeterNumber, m.Status })
+            .ToListAsync();
+
+        return Ok(new { user, zone, meters });
     }
     [Authorize(Roles = "ZoneAdmin")]
+    [RequirePermission(PermissionCatalog.ManageCustomers)]
     [HttpPost]
     public async Task<IActionResult> CreateCustomer(
         CustomerRequest request)
@@ -111,8 +127,6 @@ public class UsersController(
             });
         }
 
-        var password = PasswordGenerator.Generate();
-
         var user = new User
         {
             Name = request.Name.Trim(),
@@ -130,7 +144,10 @@ public class UsersController(
         user.PasswordHash =
             passwordHasher.HashPassword(
                 user,
-                password);
+                PasswordGenerator.Generate());
+
+        var setupToken = PasswordResetLink.Issue(
+            user, TimeSpan.FromHours(PasswordResetLink.SetupHours));
 
         db.Users.Add(user);
 
@@ -142,10 +159,10 @@ public class UsersController(
 
         try
         {
-            await emailService.SendCredentialsAsync(
+            await emailService.SendPasswordSetupAsync(
                 user.Email,
                 user.Name,
-                password);
+                setupToken);
         }
         catch (Exception ex)
         {
@@ -153,7 +170,7 @@ public class UsersController(
 
             logger.LogError(
                 ex,
-                "Credentials email failed for user {UserId}",
+                "Password setup email failed for user {UserId}",
                 user.Id);
         }
 
@@ -169,10 +186,11 @@ public class UsersController(
             emailSent,
 
             message = emailSent
-                ? "Customer created and credentials sent."
-                : "Customer created, but email failed. Use forgot password to set a password."
+                ? "Customer created and password setup link sent."
+                : "Customer created, but the setup email failed. Use Forgot password to request a link."
         });
     }
+    [RequirePermission(PermissionCatalog.ManageCustomers, "ZoneAdmin")]
     [HttpPut("{id:int}")]
     public async Task<IActionResult> UpdateUser(
         int id,
@@ -213,6 +231,8 @@ public class UsersController(
         if (user.Email != email)
         {
             user.Email = email;
+            user.ResetTokenHash = null;
+            user.ResetTokenExpiry = null;
 
             user.SecurityStamp =
                 Guid.NewGuid().ToString();
@@ -224,11 +244,13 @@ public class UsersController(
 
         return Ok(user);
     }
+    [RequirePermission(PermissionCatalog.ManageCustomers, "ZoneAdmin")]
     [HttpPatch("{id:int}/status")]
     public async Task<IActionResult> UpdateUserStatus(
         int id,
         StatusRequest request)
     {
+        await using var transaction = await db.Database.BeginTransactionAsync(System.Data.IsolationLevel.Serializable);
         var user = await db.Users.FindAsync(id);
 
         if (user == null)
@@ -270,17 +292,12 @@ public class UsersController(
         if (user.Status == request.Status)
             return Ok(user);
 
-        user.Status = request.Status;
-
-        user.SecurityStamp =
-            Guid.NewGuid().ToString();
+        AccountStatus.Set(user, request.Status, null, audit);
 
         if (request.Status == "Deactivated")
         {
-            user.DeactivatedAt = DateTime.UtcNow;
-
             var meters = await db.Meters
-                .Where(x => x.UserId == id)
+                .Where(x => x.UserId == id && x.Status == "Active")
                 .ToListAsync();
 
             foreach (var meter in meters)
@@ -288,18 +305,8 @@ public class UsersController(
                 meter.Status = "Deactivated";
             }
         }
-        else
-        {
-            user.DeactivatedAt = null;
-        }
-
-        audit.Add(
-            request.Status == "Active"
-                ? "Activate"
-                : "Deactivate",
-            $"User: {user.Email}");
-
         await db.SaveChangesAsync();
+        await transaction.CommitAsync();
 
         return Ok(user);
     }

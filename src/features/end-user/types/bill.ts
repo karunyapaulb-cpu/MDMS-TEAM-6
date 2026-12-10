@@ -1,20 +1,8 @@
-export interface Bill {
-  id: number;
-  userId: number;
-  month: string;
-  amount: number;
-  dueDate: string;
-  status: string;
-  paidOn: string | null;
-}
+export type { Bill, BillDay } from "../../../shared/types/models";
 
-export interface BillDay {
-  id: number;
-  billId: number;
-  date: string;
-  reading: number;
-  consumption: number;
-  cost: number;
+export interface BillCalculationDetails {
+  slabs: { units: number; rate: number; charge: number }[];
+  taxRate: number;
 }
 
 export interface PagedResult<T> {

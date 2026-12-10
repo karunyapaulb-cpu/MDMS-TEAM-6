@@ -1,15 +1,17 @@
-import { useEffect, useState } from "react";
+import { useCallback, useEffect, useState } from "react";
 
 import type { ReactNode } from "react";
 
 import {
   getCurrentUser,
   loginUser,
+  logoutUser,
 } from "../services/authService";
 
 import type { AuthUser } from "../types/auth";
 
 import { AuthContext } from "./AuthContextValue";
+import { activityKey } from "../../../shared/hooks/useIdleLogout";
 
 export function AuthProvider({
   children,
@@ -47,24 +49,10 @@ export function AuthProvider({
       }
     }
 
-    function handleExpiredSession() {
-      setUser(null);
-    }
-
-    window.addEventListener(
-      "mdms-session-expired",
-      handleExpiredSession
-    );
-
     void restoreSession();
 
     return () => {
       active = false;
-
-      window.removeEventListener(
-        "mdms-session-expired",
-        handleExpiredSession
-      );
     };
   }, []);
 
@@ -88,21 +76,28 @@ export function AuthProvider({
       : sessionStorage;
 
     storage.setItem("mdms-token", token);
+    localStorage.setItem(activityKey(user.id), String(Date.now()));
 
     setUser(user);
 
     return user;
   }
 
-  function logout() {
-    sessionStorage.removeItem("mdms-token");
-    localStorage.removeItem("mdms-token");
-
-    sessionStorage.removeItem("mdms-role");
-    localStorage.removeItem("mdms-role");
-
-    setUser(null);
-  }
+  const userId = user?.id;
+  const logout = useCallback(async (expired = false) => {
+    try {
+      await logoutUser(expired);
+    } catch {
+      // Clear local authentication if the API is unreachable or the token expired.
+    } finally {
+      sessionStorage.removeItem("mdms-token");
+      localStorage.removeItem("mdms-token");
+      sessionStorage.removeItem("mdms-role");
+      localStorage.removeItem("mdms-role");
+      if (userId != null) localStorage.removeItem(activityKey(userId));
+      setUser(null);
+    }
+  }, [userId]);
 
   return (
     <AuthContext.Provider

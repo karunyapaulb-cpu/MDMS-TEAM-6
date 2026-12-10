@@ -8,7 +8,7 @@ import Input from "../../../shared/components/Input";
 import Skeleton from "../../../shared/components/Skeleton";
 import ReadingUsageTrend from "../../../shared/components/ReadingUsageTrend";
 import type { UsageGrouping } from "../../../shared/components/ReadingUsageTrend";
-
+import usePolling from "../../../shared/hooks/usePolling";
 import useApi from "../../../shared/hooks/useApi";
 import useAuth from "../../auth/hooks/useAuth";
 
@@ -22,12 +22,21 @@ export default function MeterData() {
   const DATE = new Date().toISOString().split("T")[0];
 
   const [grouping, setGrouping] = useState<UsageGrouping>("Week");
-  const [from, setFrom] = useState("2026-11-17");
-  const [to, setTo] = useState(DATE);
+  const [from, setFrom] = useState(() => {
+    const date = new Date();
+
+    date.setUTCDate(date.getUTCDate() - 6);
+
+    return date.toISOString().slice(0, 10);
+  });
+  const [to, setTo] = useState(() => new Date().toISOString().slice(0, 10));
   const [page, setPage] = useState(1);
 
   const loadTrendReadings = useCallback(
-    () => userId == null ? Promise.resolve({ data: [] }) : getUserReadingSeries(userId, from, to),
+    () =>
+      userId == null
+        ? Promise.resolve({ data: [] })
+        : getUserReadingSeries(userId, from, to),
     [userId, from, to],
   );
 
@@ -41,6 +50,7 @@ export default function MeterData() {
       return getUserReadings(userId, from, to, page);
     }, [userId, from, to, page]),
   );
+  usePolling(readings.refetch, 10000, page === 1 && !readings.refreshing);
 
   if (!user) return <Skeleton />;
 
@@ -79,8 +89,13 @@ export default function MeterData() {
 
         <label className="form-field">
           <span>{t("Group chart by")}</span>
-          <select value={chartGrouping} onChange={(e) => setGrouping(e.target.value as UsageGrouping)}>
-            <option value="Hour" disabled={from !== to}>{t("Hour")}</option>
+          <select
+            value={chartGrouping}
+            onChange={(e) => setGrouping(e.target.value as UsageGrouping)}
+          >
+            <option value="Hour" disabled={from !== to}>
+              {t("Hour")}
+            </option>
             <option value="Day">{t("Day")}</option>
             <option value="Week">{t("Week")}</option>
             <option value="Month">{t("Month")}</option>
@@ -90,16 +105,23 @@ export default function MeterData() {
 
       <div className="workspace-panels workspace-panels--wide-table">
         <ChartCard title="Energy usage trend">
-          <ReadingUsageTrend from={from} to={to} grouping={chartGrouping} loadReadings={loadTrendReadings} />
+          <ReadingUsageTrend
+            color="var(--chart-indigo)"
+            from={from}
+            to={to}
+            grouping={chartGrouping}
+            loadReadings={loadTrendReadings}
+          />
         </ChartCard>
         <section>
-          {readings.error && <p>{readings.error}</p>}
 
           <DataTable
             title="Meter readings"
             rows={readings.data?.items ?? []}
             rowKey={(r) => r.id}
             loading={readings.loading}
+            error={readings.error}
+            onRetry={readings.refetch}
             page={page}
             total={readings.data?.total ?? 0}
             onPageChange={setPage}
