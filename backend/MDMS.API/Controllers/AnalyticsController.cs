@@ -11,11 +11,12 @@ namespace MDMS.API.Controllers;
 [Route("api/analytics")]
 public class AnalyticsController(
     MdmsDbContext db,
-    CurrentUserService currentUser)
+    CurrentUserService currentUser,
+    EnterprisePolicyService policies)
     : ControllerBase
 {
-    private static readonly DateTime DemoDate =
-        new(2026, 11, 24);
+    private static DateTime Today =>
+    DateTime.UtcNow.Date;
 
     // ==========================================
     // CONSUMPTION - ALL AUTHENTICATED ROLES
@@ -29,6 +30,7 @@ public class AnalyticsController(
         int? meterId = null,
         DateTime? endDate = null)
     {
+        var cutoff = await policies.GetReadingCutoffAsync(HttpContext.RequestAborted);
         // Role-based ownership restrictions
 
         if (currentUser.IsZoneAdmin)
@@ -47,11 +49,11 @@ public class AnalyticsController(
             return Forbid();
         }
 
-        var end = (endDate ?? DemoDate.AddDays(-1)).Date
-            .AddDays(1);
+        var end = (endDate ?? Today).Date
+    .AddDays(1);
 
         var query =
-            from reading in db.Readings
+            from reading in db.Readings.AsNoTracking().Where(r => r.Date >= cutoff)
             join meter in db.Meters
                 on reading.MeterId equals meter.Id
             select new
@@ -196,18 +198,48 @@ public class AnalyticsController(
     [HttpGet("user-dashboard")]
     public async Task<IActionResult> UserDashboard(int userId)
     {
+        var cutoff = await policies.GetReadingCutoffAsync(HttpContext.RequestAborted);
         // Use authenticated user's ID
 
         userId = currentUser.UserId;
 
-        var user = await db.Users.FindAsync(userId);
+        var user = await db.Users.AsNoTracking().FirstOrDefaultAsync(u => u.Id == userId);
 
         if (user == null)
             return NotFound();
+        var outstandingBalance = await db.Bills.AsNoTracking()
+            .Where(b =>
+                b.UserId == userId
+                && (
+                    b.Status == "Pending"
+                    || b.Status == "Overdue"
+                ))
+            .SumAsync(b => (decimal?)b.Amount)
+            ?? 0m;
+        var latestPayment = await db.Payments
+            .Where(p =>
+                p.UserId == userId
+                && p.Status == "Success")
+            .OrderByDescending(p => p.Timestamp)
+            .FirstOrDefaultAsync();
+        var currentMonth = new DateTime(
+            DateTime.UtcNow.Year,
+            DateTime.UtcNow.Month,
+            1);
 
-        var zone = await db.Zones.FindAsync(user.ZoneId);
+        var nextMonth = currentMonth.AddMonths(1);
 
-        var bills = await db.Bills
+        var monthlyBill = await db.Bills.AsNoTracking()
+            .Where(b =>
+                b.UserId == userId
+                && b.Month >= currentMonth
+                && b.Month < nextMonth)
+            .SumAsync(b => (decimal?)b.Amount)
+            ?? 0m;
+
+        var zone = await db.Zones.AsNoTracking().FirstOrDefaultAsync(z => z.Id == user.ZoneId);
+
+        var bills = await db.Bills.AsNoTracking()
             .Where(x => x.UserId == userId)
             .OrderByDescending(x => x.Month)
             .ToListAsync();
@@ -219,7 +251,7 @@ public class AnalyticsController(
             .OrderByDescending(x => x.PaidOn)
             .FirstOrDefault();
 
-        var meters = await db.Meters
+        var meters = await db.Meters.AsNoTracking()
             .Where(x => x.UserId == userId)
             .ToListAsync();
 
@@ -227,33 +259,47 @@ public class AnalyticsController(
             .Select(x => x.Id)
             .ToList();
 
-        var start = new DateTime(
-            DemoDate.Year, DemoDate.Month, 1);
+        var now = DateTime.UtcNow;
 
-        var usage = await db.Readings
+        var start = new DateTime(
+            now.Year, now.Month, 1);
+
+        var usage = await db.Readings.AsNoTracking().Where(r => r.Date >= cutoff)
             .Where(x => meterIds.Contains(x.MeterId)
-                     && x.Date >= start
-                     && x.Date < DemoDate)
+                    && x.Date >= start
+                    && x.Date <= now)
             .SumAsync(x => x.Units);
 
-        var lastSynced = await db.Readings
+        var lastSynced = await db.Readings.AsNoTracking().Where(r => r.Date >= cutoff)
             .Where(x => meterIds.Contains(x.MeterId))
             .MaxAsync(x => (DateTime?)x.Date);
+        var today = DateTime.UtcNow.Date;
 
+        var tomorrow = today.AddDays(1);
+
+        var currentConsumption = await db.Readings.AsNoTracking().Where(r => r.Date >= cutoff)
+            .Where(r =>
+                r.Date >= today
+                && r.Date < tomorrow
+                && db.Meters.Any(m =>
+                    m.Id == r.MeterId
+                    && m.UserId == userId))
+            .SumAsync(r => (decimal?)r.Units)
+            ?? 0m;
         return Ok(new
         {
             name = user.Name,
             zone = zone?.Name,
             meterNumber = meters.FirstOrDefault()?.MeterNumber,
             lastSynced,
-            currentConsumption = Math.Round(usage, 2),
-            monthlyBill = latestBill?.Amount ?? 0,
+            currentConsumption = currentConsumption,
+            monthlyBill = monthlyBill,
             dueDate = latestBill?.DueDate,
-            outstandingBalance = bills
-                .Where(x => x.Status != "Paid")
-                .Sum(x => x.Amount),
-            lastPayment = lastPayment?.Amount ?? 0,
-            paidOn = lastPayment?.PaidOn
+            outstandingBalance = outstandingBalance,
+
+lastPayment = latestPayment?.Amount ?? 0m,
+
+paidOn = latestPayment?.Timestamp,
         });
     }
 
@@ -266,6 +312,7 @@ public class AnalyticsController(
     public async Task<IActionResult> GetZoneDashboard(
         int zoneId)
     {
+        var cutoff = await policies.GetReadingCutoffAsync(HttpContext.RequestAborted);
         // Use authenticated admin's assigned zone
 
         if (currentUser.ZoneId == null)
@@ -273,7 +320,7 @@ public class AnalyticsController(
 
         zoneId = currentUser.ZoneId.Value;
 
-        var zone = await db.Zones.FindAsync(zoneId);
+        var zone = await db.Zones.AsNoTracking().FirstOrDefaultAsync(z => z.Id == zoneId);
 
         if (zone == null)
             return NotFound();
@@ -285,28 +332,34 @@ public class AnalyticsController(
             .CountAsync(x => x.Status == "Active");
 
         var pendingAlerts = await db.Alerts.CountAsync(
-            x => x.ZoneId == zoneId &&
-                 x.Status == "Pending");
+    x => x.ZoneId == zoneId &&
+         x.Status != "Resolved");
 
         var meterIds = await meters
             .Select(x => x.Id)
             .ToListAsync();
 
-        var readings = db.Readings.Where(
+        var readings = db.Readings.AsNoTracking().Where(r => r.Date >= cutoff).Where(
             x => meterIds.Contains(x.MeterId));
 
+        var now = DateTime.UtcNow;
+
         var monthStart = new DateTime(
-            DemoDate.Year, DemoDate.Month, 1);
+            now.Year, now.Month, 1);
+
+        var previousMonthStart =
+            monthStart.AddMonths(-1);
+
+        var previousEnd = now.AddMonths(-1);
 
         var current = await readings
             .Where(x => x.Date >= monthStart
-                     && x.Date < DemoDate)
+                    && x.Date <= now)
             .SumAsync(x => x.Units);
 
         var previous = await readings
-            .Where(x => x.Date >= monthStart.AddMonths(-1)
-                     && x.Date < monthStart.AddDays(
-                         DemoDate.Day - 1).AddMonths(-1))
+            .Where(x => x.Date >= previousMonthStart
+                    && x.Date <= previousEnd)
             .SumAsync(x => x.Units);
 
         return Ok(new
@@ -334,17 +387,19 @@ public class AnalyticsController(
         {
             totalZones = await db.Zones.CountAsync(),
 
-            totalMeters = await db.Meters.CountAsync(),
+            totalMeters = await db.Meters.AsNoTracking().CountAsync(),
 
             criticalAlerts = await db.Alerts.CountAsync(
-                x => x.Severity == "Critical"
-                  && x.Status == "Pending"),
+    x => x.Severity == "Critical"
+      && x.Status != "Resolved"),
 
-            recentAlerts = await db.Alerts
-                .Where(x => x.Severity == "Critical")
-                .OrderByDescending(x => x.Timestamp)
-                .Take(5)
-                .ToListAsync()
+            recentAlerts = await db.Alerts.AsNoTracking()
+    .Where(x =>
+        x.Severity == "Critical"
+        && x.Status != "Resolved")
+    .OrderByDescending(x => x.Timestamp)
+    .Take(5)
+    .ToListAsync()
         });
     }
 
@@ -357,28 +412,35 @@ public class AnalyticsController(
     public async Task<IActionResult> ZoneComparison(
         string period = "Month")
     {
+        var cutoff = await policies.GetReadingCutoffAsync(HttpContext.RequestAborted);
+        var now = DateTime.UtcNow;
+
         var start = period switch
         {
-            "Week" => DemoDate.AddDays(-7),
-            "Year" => DemoDate.AddYears(-1),
-            _ => DemoDate.AddMonths(-1)
+            "Week" => now.Date.AddDays(-6),
+
+            "Year" => new DateTime(
+                now.Year, 1, 1),
+
+            _ => new DateTime(
+                now.Year, now.Month, 1)
         };
 
-        var zones = await db.Zones.ToListAsync();
+        var zones = await db.Zones.AsNoTracking().ToListAsync();
 
         var result = new List<object>();
 
         foreach (var zone in zones)
         {
-            var meterIds = await db.Meters
+            var meterIds = await db.Meters.AsNoTracking()
                 .Where(x => x.ZoneId == zone.Id)
                 .Select(x => x.Id)
                 .ToListAsync();
 
-            var total = await db.Readings
+            var total = await db.Readings.AsNoTracking().Where(r => r.Date >= cutoff)
                 .Where(x => meterIds.Contains(x.MeterId)
                          && x.Date >= start
-                         && x.Date < DemoDate)
+                         && x.Date <= now)
                 .SumAsync(x => x.Units);
 
             result.Add(new
@@ -401,6 +463,7 @@ public class AnalyticsController(
             int? zoneId = null,
             int? meterId = null)
     {
+        var cutoff = await policies.GetReadingCutoffAsync(HttpContext.RequestAborted);
         if (!new[] {
             "Day", "Week", "Month", "Year"
         }.Contains(range))
@@ -425,7 +488,7 @@ public class AnalyticsController(
         }
 
         var query =
-            from reading in db.Readings
+            from reading in db.Readings.AsNoTracking().Where(r => r.Date >= cutoff)
             join meter in db.Meters
                 on reading.MeterId equals meter.Id
             select new
@@ -446,10 +509,7 @@ public class AnalyticsController(
         if (meterId.HasValue)
             query = query.Where(r => r.MeterId == meterId);
 
-        var date = endDate?.Date ??
-            (await query.MaxAsync(
-                r => (DateTime?)r.Date))?.Date ??
-            DateTime.UtcNow.Date;
+        var date = endDate?.Date ?? Today;
 
         var start = range switch
         {
@@ -474,7 +534,8 @@ public class AnalyticsController(
         var readings = await query
             .Where(r =>
                 r.Date >= start &&
-                r.Date < end)
+                r.Date < end &&
+                r.Date < date.AddDays(1))
             .Select(r => new ConsumptionSample(
                 r.Date,
                 (decimal)r.Units))
@@ -490,14 +551,12 @@ public class AnalyticsController(
     [HttpGet("zone-map")]
     public async Task<IActionResult> GetZoneMap()
     {
-        var latestDate =
-            await db.Readings.MaxAsync(
-                r => (DateTime?)r.Date)
-            ?? DateTime.UtcNow;
+        var cutoff = await policies.GetReadingCutoffAsync(HttpContext.RequestAborted);
+        var now = DateTime.UtcNow;
 
         var start = new DateTime(
-            latestDate.Year,
-            latestDate.Month,
+            now.Year,
+            now.Month,
             1);
 
         var end = start.AddMonths(1);
@@ -513,12 +572,13 @@ public class AnalyticsController(
                 TotalUsers = db.Users.Count(
                     u => u.ZoneId == z.Id),
 
-                CriticalAlerts = db.Alerts.Count(
-                    a => a.ZoneId == z.Id &&
-                        a.Severity == "Critical"),
+               CriticalAlerts = db.Alerts.Count(
+    a => a.ZoneId == z.Id &&
+        a.Severity == "Critical" &&
+        a.Status != "Resolved"),
 
                 Consumption =
-                    (from r in db.Readings
+                    (from r in db.Readings.AsNoTracking().Where(r => r.Date >= cutoff)
                     join m in db.Meters
                         on r.MeterId equals m.Id
                     where m.ZoneId == z.Id &&
@@ -531,6 +591,23 @@ public class AnalyticsController(
 
         return Ok(zones);
     }
+    [Authorize(Roles = "Enterprise")]
+    [HttpGet("customers-by-zone")]
+    public async Task<IActionResult> GetCustomersByZone()
+    {
+        var zones = await db.Zones.AsNoTracking()
+            .OrderBy(z => z.Name)
+            .Select(z => new
+            {
+                z.Id,
+                z.Name,
+                Customers = db.Users.Count(u => u.ZoneId == z.Id && u.Role == "Consumer"),
+            })
+            .ToListAsync(HttpContext.RequestAborted);
+
+        return Ok(zones);
+    }
+
     [Authorize(Roles = "Enterprise")]
     [HttpGet("user-status")]
     public async Task<IActionResult> GetUserStatus(
@@ -569,4 +646,55 @@ public class AnalyticsController(
             deactivated
         });
     }
+    [Authorize(Roles = "ZoneAdmin")]
+[HttpGet("zone-billing-summary")]
+public async Task<IActionResult> GetZoneBillingSummary()
+{
+    var zoneId = currentUser.ZoneId;
+
+    if (zoneId == null)
+        return Forbid();
+
+    var bills =
+        from bill in db.Bills
+        join user in db.Users
+            on bill.UserId equals user.Id
+        where user.ZoneId == zoneId
+        select bill;
+
+    var totalBilled = await bills
+        .SumAsync(b => (decimal?)b.Amount)
+        ?? 0m;
+
+    var outstanding = await bills
+        .Where(b =>
+            b.Status == "Pending"
+            || b.Status == "Overdue")
+        .SumAsync(b => (decimal?)b.Amount)
+        ?? 0m;
+
+    var payments =
+        from payment in db.Payments
+        join user in db.Users
+            on payment.UserId equals user.Id
+        where user.ZoneId == zoneId
+            && payment.Status == "Success"
+        select payment;
+
+    var collected = await payments
+        .SumAsync(p => (decimal?)p.Amount)
+        ?? 0m;
+
+    var overdueCount = await bills
+        .CountAsync(b =>
+            b.Status == "Overdue");
+
+    return Ok(new
+    {
+        totalBilled,
+        outstanding,
+        collected,
+        overdueCount
+    });
+}
 }

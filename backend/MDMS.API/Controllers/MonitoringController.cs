@@ -10,7 +10,8 @@ namespace MDMS.API.Controllers;
 [Route("api")]
 public class MonitoringController(
     MdmsDbContext db,
-    CurrentUserService current)
+    CurrentUserService current,
+    EnterprisePolicyService policies)
     : ControllerBase
 {
 
@@ -26,7 +27,7 @@ public class MonitoringController(
         if (zoneId == null)
             return Forbid();
     }
-        var query = db.Alerts.AsQueryable();
+        var query = db.Alerts.AsNoTracking();
 
         if (zoneId.HasValue)
             query = query.Where(x => x.ZoneId == zoneId);
@@ -48,7 +49,7 @@ public class MonitoringController(
     {
         userId = current.UserId;
 
-        var query = db.Notifications
+        var query = db.Notifications.AsNoTracking()
             .Where(x => x.UserId == userId);
 
         if (unreadOnly)
@@ -64,7 +65,8 @@ public class MonitoringController(
     public async Task<IActionResult> GetAuditLogs(
         string? user, string? status, DateTime? date)
     {
-        var query = db.AuditLogs.AsQueryable();
+        var cutoff = await policies.GetAuditCutoffAsync(HttpContext.RequestAborted);
+        var query = db.AuditLogs.AsNoTracking().Where(a => a.Timestamp >= cutoff);
 
         if (!string.IsNullOrEmpty(user))
             query = query.Where(x => x.User.Contains(user));
@@ -92,7 +94,7 @@ public class MonitoringController(
         if (zoneId == null)
             return Forbid();
     }
-        var settings = await db.Settings
+        var settings = await db.Settings.AsNoTracking()
             .FirstOrDefaultAsync(x => x.ZoneId == zoneId);
 
         return settings == null
@@ -189,8 +191,10 @@ public async Task<IActionResult> GetPagedAuditLogs(
     string sortBy = "timestamp",
     string sortDirection = "desc")
 {
+    var cutoff = await policies.GetAuditCutoffAsync(HttpContext.RequestAborted);
     var query = db.AuditLogs
         .AsNoTracking()
+        .Where(a => a.Timestamp >= cutoff)
         .AsQueryable();
 
     if (!string.IsNullOrWhiteSpace(search))

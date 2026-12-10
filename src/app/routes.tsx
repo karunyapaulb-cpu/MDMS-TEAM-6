@@ -1,3 +1,4 @@
+import RouteError from "../shared/pages/RouteError";
 import { createBrowserRouter, Navigate } from "react-router-dom";
 
 import AppLayout from "../shared/layout/AppLayout";
@@ -13,19 +14,21 @@ export const router = createBrowserRouter([
       Component: (await import("../features/auth/pages/Landing")).default,
     }),
     hydrateFallbackElement: <Skeleton />,
-    errorElement: <UtilityPage code="500" title="Server error" />,
+    errorElement: <RouteError />,
   },
 
   // Authentication
 
   {
     path: "/login",
+    errorElement: <RouteError />,
     lazy: async () => ({
       Component: (await import("../features/auth/pages/Login")).default,
     }),
   },
   {
     path: "/forgot-password",
+    errorElement: <RouteError />,
     lazy: async () => ({
       Component: (await import("../features/auth/pages/ForgotPassword"))
         .default,
@@ -33,9 +36,18 @@ export const router = createBrowserRouter([
   },
   {
     path: "/reset-password/:token",
+    errorElement: <RouteError />,
     lazy: async () => ({
       Component: (await import("../features/auth/pages/ResetPassword"))
         .default,
+    }),
+  },
+
+  {
+    path: "/session-expired",
+    errorElement: <RouteError />,
+    lazy: async () => ({
+      Component: (await import("../shared/pages/SessionExpired")).default,
     }),
   },
 
@@ -43,11 +55,12 @@ export const router = createBrowserRouter([
 
   {
     element: <ProtectedRoute />,
+    errorElement: <RouteError />,
     children: [
       {
         element: <AppLayout />,
         hydrateFallbackElement: <Skeleton />,
-        errorElement: <UtilityPage code="500" title="Server error" />,
+        errorElement: <RouteError />,
 
         children: [
           // ==============================
@@ -75,6 +88,17 @@ export const router = createBrowserRouter([
                 lazy: async () => ({
                   Component: (
                     await import("../features/end-user/pages/Bills")
+                  ).default,
+                }),
+              },
+              {
+                path: "/user/payment-history",
+
+                lazy: async () => ({
+                  Component: (
+                    await import(
+                      "../features/end-user/pages/PaymentHistory"
+                    )
                   ).default,
                 }),
               },
@@ -253,11 +277,25 @@ export const router = createBrowserRouter([
                 }),
               },
               {
+                path: "/enterprise/notification-deliveries",
+                lazy: async () => ({
+                  Component: (
+                    await import("../features/enterprise/pages/NotificationDeliveries")
+                  ).default,
+                }),
+              },
+              {
                 path: "/enterprise/audit-logs",
                 lazy: async () => ({
                   Component: (
                     await import("../features/enterprise/pages/AuditLogs")
                   ).default,
+                }),
+              },
+              {
+                path: "/enterprise/permissions",
+                lazy: async () => ({
+                  Component: (await import("../features/enterprise/pages/Permissions")).default,
                 }),
               },
               {

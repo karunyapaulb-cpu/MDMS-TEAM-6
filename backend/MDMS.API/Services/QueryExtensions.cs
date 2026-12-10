@@ -9,14 +9,15 @@ public static class QueryExtensions
         ToPagedResultAsync<T>(
             this IQueryable<T> query,
             int page = 1,
-            int pageSize = 10)
+            int pageSize = 10,
+            CancellationToken cancellationToken = default)
     {
         page = Math.Max(page, 1);
 
         pageSize = Math.Clamp(
             pageSize, 1, 100);
 
-        var total = await query.CountAsync();
+        var total = await query.CountAsync(cancellationToken);
 
         var maxPage = Math.Max(
             1,
@@ -28,7 +29,7 @@ public static class QueryExtensions
         var items = await query
             .Skip((page - 1) * pageSize)
             .Take(pageSize)
-            .ToListAsync();
+            .ToListAsync(cancellationToken);
 
         return new PagedResult<T>(
             items,

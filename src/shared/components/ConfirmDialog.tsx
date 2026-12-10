@@ -16,8 +16,8 @@ export default function ConfirmDialog({
   return (
     <Modal open={open} title="Confirm action" onClose={onClose}>
       <p>{message}</p>
-      <button onClick={onClose}>Cancel</button>
-      <button onClick={onConfirm}>Confirm</button>
+      <button type="button" data-autofocus onClick={onClose}>Cancel</button>
+      <button type="button" onClick={onConfirm}>Confirm</button>
     </Modal>
   );
 }

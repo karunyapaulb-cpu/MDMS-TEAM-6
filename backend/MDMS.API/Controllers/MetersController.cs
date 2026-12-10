@@ -13,7 +13,9 @@ namespace MDMS.API.Controllers;
 [Route("api/meters")]
 public class MetersController(
     MdmsDbContext db,
-    CurrentUserService current)
+    CurrentUserService current,
+    EnterprisePolicyService policies,
+    AuditService audit)
     : ControllerBase
 {
     // ==========================================
@@ -125,19 +127,9 @@ public class MetersController(
 
         // Pagination
 
-        var items = await sortedQuery
+        return Ok(await sortedQuery
             .ThenBy(x => x.Id)
-            .Skip((page - 1) * pageSize)
-            .Take(pageSize)
-            .ToListAsync();
-
-        return Ok(new
-        {
-            items,
-            total,
-            page,
-            pageSize
-        });
+            .ToPagedResultAsync(page, pageSize, HttpContext.RequestAborted));
     }
 
     // ==========================================
@@ -185,7 +177,8 @@ public class MetersController(
             return Forbid();
         }
 
-        var readings = await db.Readings
+        var cutoff = await policies.GetReadingCutoffAsync(HttpContext.RequestAborted);
+        var readings = await db.Readings.Where(r => r.Date >= cutoff)
             .Where(x => x.MeterId == id)
             .OrderBy(x => x.Date)
             .ToListAsync();
@@ -198,6 +191,7 @@ public class MetersController(
     // ==========================================
 
     [Authorize(Roles = "ZoneAdmin")]
+    [RequirePermission(PermissionCatalog.ManageMeters)]
     [HttpPost]
     public async Task<IActionResult> CreateMeter(
         MeterRequest request)
@@ -266,6 +260,7 @@ public class MetersController(
         };
 
         db.Meters.Add(meter);
+        audit.Add(AuditActions.Create, $"Meter {meter.MeterNumber}");
 
         await db.SaveChangesAsync();
 
@@ -277,6 +272,7 @@ public class MetersController(
     // ==========================================
 
     [Authorize(Roles = "Enterprise,ZoneAdmin")]
+    [RequirePermission(PermissionCatalog.ManageMeters)]
     [HttpPut("{id:int}")]
     public async Task<IActionResult> UpdateMeter(
         int id,
@@ -329,6 +325,7 @@ public class MetersController(
         meter.UserId = owner.Id;
         meter.Address = request.Address.Trim();
         meter.TariffCategory = request.TariffCategory.Trim();
+        audit.Add(AuditActions.Update, $"Meter {meter.MeterNumber}");
 
         await db.SaveChangesAsync();
 
@@ -340,11 +337,13 @@ public class MetersController(
     // ==========================================
 
     [Authorize(Roles = "Enterprise,ZoneAdmin")]
+    [RequirePermission(PermissionCatalog.ManageMeters)]
     [HttpPatch("{id:int}/status")]
     public async Task<IActionResult> UpdateStatus(
         int id,
         StatusRequest request)
     {
+        await using var transaction = await db.Database.BeginTransactionAsync(System.Data.IsolationLevel.Serializable);
         var meter = await db.Meters.FindAsync(id);
 
         if (meter == null)
@@ -376,13 +375,14 @@ public class MetersController(
             var zone = await db.Zones.FindAsync(
                 meter.ZoneId);
 
-            if (owner?.Status != "Active" ||
-                zone?.Status != "Active")
+            if (owner == null || owner.Role != "Consumer" || owner.ZoneId != meter.ZoneId
+                || (owner.Status != "Active" && owner.DeactivatedBy != AccountStatus.Meter)
+                || zone?.Status != "Active")
             {
                 return BadRequest(new
                 {
                     message =
-                        "The customer and zone must be active."
+                        "The zone must be active and the customer must be active or suspended because their meters were deactivated."
                 });
             }
         }
@@ -390,8 +390,13 @@ public class MetersController(
         // Update status
 
         meter.Status = request.Status;
+        meter.DeactivatedBy = null;
+        audit.Add(meter.Status == "Active" ? AuditActions.Activate : AuditActions.Deactivate,
+            $"Meter {meter.MeterNumber}");
 
+        await SyncMeterOwnersAsync([meter.UserId]);
         await db.SaveChangesAsync();
+        await transaction.CommitAsync();
 
         return Ok(meter);
     }
@@ -401,12 +406,15 @@ public class MetersController(
     // ==========================================
 
     [Authorize(Roles = "ZoneAdmin")]
+    [RequirePermission(PermissionCatalog.ManageMeters)]
     [HttpPost("bulk-deactivate")]
     public async Task<IActionResult> BulkDeactivate(
         BulkDeactivateRequest request)
     {
         if (current.ZoneId == null)
             return Forbid();
+
+        await using var transaction = await db.Database.BeginTransactionAsync(System.Data.IsolationLevel.Serializable);
 
         // Remove duplicate IDs
 
@@ -446,14 +454,36 @@ public class MetersController(
         foreach (var meter in meters)
         {
             meter.Status = "Deactivated";
+            meter.DeactivatedBy = null;
         }
 
+        audit.Add(AuditActions.Deactivate, $"Bulk meters: {string.Join(", ", ids)}");
+        await SyncMeterOwnersAsync(meters.Select(m => m.UserId).Distinct().ToArray());
         await db.SaveChangesAsync();
+        await transaction.CommitAsync();
 
         return Ok(new
         {
             message = "Selected meters deactivated.",
             count = meters.Count
         });
+    }
+
+    private async Task SyncMeterOwnersAsync(int[] ownerIds)
+    {
+        var owners = await db.Users
+            .Where(u => ownerIds.Contains(u.Id) && u.Role == "Consumer")
+            .ToListAsync();
+        var meters = (await db.Meters.Where(m => ownerIds.Contains(m.UserId)).ToListAsync())
+            .ToLookup(m => m.UserId);
+
+        foreach (var owner in owners)
+        {
+            var hasActiveMeter = meters[owner.Id].Any(m => m.ZoneId == owner.ZoneId && m.Status == "Active");
+            if (!hasActiveMeter && owner.Status == "Active")
+                AccountStatus.Set(owner, "Deactivated", AccountStatus.Meter, audit);
+            else if (hasActiveMeter && owner.Status == "Deactivated" && owner.DeactivatedBy == AccountStatus.Meter)
+                AccountStatus.Set(owner, "Active", null, audit);
+        }
     }
 }

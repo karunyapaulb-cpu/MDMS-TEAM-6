@@ -1,3 +1,4 @@
+import ErrorState from "../../../shared/components/ErrorState";
 import { useCallback, useState } from "react";
 import { useParams } from "react-router-dom";
 
@@ -28,7 +29,7 @@ export default function ZoneDetails() {
   );
 
   if (zone.loading) return <Skeleton />;
-  if (zone.error) return <p>{zone.error}</p>;
+  if (zone.error) return <ErrorState message={zone.error} onRetry={zone.refetch} />;
   if (!zone.data) return null;
 
   return (
@@ -58,6 +59,8 @@ export default function ZoneDetails() {
         <DataTable
           rows={users.data ?? []}
           loading={users.loading}
+          error={users.error}
+          onRetry={users.refetch}
           rowKey={(u) => u.id}
           columns={[
             { header: "ID", render: (u) => u.id },

@@ -5,9 +5,13 @@ import NotificationBell from "../components/NotificationBell";
 import { useTranslation } from "react-i18next";
 import useAuth from "../../features/auth/hooks/useAuth";
 
-export default function Header({ onMenuClick }: { onMenuClick: () => void }) {
+export default function Header({ mobile, navOpen, onMenuClick }: {
+  mobile: boolean;
+  navOpen: boolean;
+  onMenuClick: () => void;
+}) {
   const { user, logout } = useAuth();
-  const { t, i18n } = useTranslation();
+  const { t } = useTranslation();
 
   const navigate = useNavigate();
 
@@ -20,23 +24,24 @@ export default function Header({ onMenuClick }: { onMenuClick: () => void }) {
     localStorage.setItem("mdms-theme", theme);
   }, [theme]);
 
-  function handleLogout() {
-    logout();
+  async function handleLogout() {
+    await logout();
     navigate("/login", { replace: true });
   }
 
   return (
     <header className="header">
-      <button onClick={onMenuClick} aria-label={t("Toggle menu")}>
-        <Menu />
-      </button>
+      {mobile && (
+        <button type="button" className="mobile-menu-button" onClick={onMenuClick}
+          aria-label={t("Open navigation")} aria-controls="mdms-navigation" aria-expanded={navOpen}>
+          <Menu aria-hidden="true" />
+        </button>
+      )}
 
       <strong>{t("Meter Data Management System")}</strong>
 
       <div className="header-actions">
-        <span className="notification-bell">
-          <NotificationBell />
-        </span>
+        <NotificationBell />
 
         <button
           aria-label={t("Switch theme")}
@@ -44,12 +49,6 @@ export default function Header({ onMenuClick }: { onMenuClick: () => void }) {
         >
           {theme === "light" ? <Moon /> : <Sun />}
         </button>
-
-        <select aria-label={t("Language")} value={i18n.language} onChange={(event) => void i18n.changeLanguage(event.target.value)}>
-          <option value="en" lang="en">English</option>
-          <option value="kn" lang="kn">ಕನ್ನಡ</option>
-          <option value="hi" lang="hi">हिन्दी</option>
-        </select>
 
         <details>
           <summary>{user?.name || t("Profile")}</summary>

@@ -1,3 +1,5 @@
+import ErrorState from "../../../shared/components/ErrorState";
+import { POLLING_INTERVAL } from "../../../shared/constants/appConstants";
 import { useCallback, useState } from "react";
 import { useParams } from "react-router-dom";
 
@@ -8,7 +10,7 @@ import DataTable from "../../../shared/components/DataTable";
 import Skeleton from "../../../shared/components/Skeleton";
 import CalculatedUsageChart from "../../../shared/components/CalculatedUsageChart";
 import TimeRangeToggle from "../../../shared/components/TimeRangeToggle";
-
+import usePolling from "../../../shared/hooks/usePolling";
 import type { TimeRange } from "../../../shared/components/TimeRangeToggle";
 
 import useApi from "../../../shared/hooks/useApi";
@@ -35,7 +37,7 @@ export default function MeterDetails() {
       return getMeter(id);
     }, [id]),
   );
-
+  usePolling(meter.refetch, POLLING_INTERVAL.LIVE, !meter.refreshing);
   // Fetch meter owner
 
   const ownerId = meter.data?.userId;
@@ -61,13 +63,13 @@ export default function MeterDetails() {
       });
     }, [id, page]),
   );
-
+  usePolling(readings.refetch, POLLING_INTERVAL.LIVE, page === 1 && !readings.refreshing);
   // Loading and error handling
 
   if (meter.loading) return <Skeleton />;
 
-  if (meter.error) {
-    return <p role="alert">{meter.error}</p>;
+  if (meter.error && !meter.data) {
+    return <ErrorState message={meter.error} onRetry={meter.refetch} />;
   }
 
   if (!meter.data) {
@@ -85,6 +87,7 @@ export default function MeterDetails() {
 
       {/* Meter information */}
 
+      {meter.error && <ErrorState message={meter.error} onRetry={meter.refetch} stale />}
       <div className="details-grid">
         <div>Owner: {owner.data?.name ?? m.userId}</div>
 
@@ -108,16 +111,17 @@ export default function MeterDetails() {
           title="Consumption overview"
           actions={<TimeRangeToggle value={range} onChange={setRange} />}
         >
-          <CalculatedUsageChart range={range} meterId={id} />
+        <CalculatedUsageChart range={range} meterId={id} color="var(--chart-amber)" />
         </ChartCard>
         <section>
-          {readings.error && <p role="alert">{readings.error}</p>}
 
           <DataTable
             title="Recent readings"
             rows={readings.data?.items ?? []}
             rowKey={(r) => r.id}
             loading={readings.loading}
+            error={readings.error}
+            onRetry={readings.refetch}
             page={readings.data?.page ?? page}
             total={readings.data?.total ?? 0}
             onPageChange={setPage}

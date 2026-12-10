@@ -1,0 +1,114 @@
+.notification-bell {
+  position: relative;
+  display: inline-flex;
+  flex: none;
+}
+
+.notification-trigger {
+  position: relative;
+}
+
+.notification-count {
+  position: absolute;
+  inset: -6px -6px auto auto;
+  min-width: 16px;
+  padding: 1px 4px;
+  border: 1px solid var(--surface);
+  border-radius: 99px;
+  background: #bb2948;
+  color: #fff;
+  font-size: 0.63rem;
+  line-height: 1.2;
+  text-align: center;
+}
+
+.notification-dropdown {
+  position: absolute;
+  inset: calc(100% + 9px) 0 auto auto;
+  z-index: 20;
+  width: min(370px, calc(100vw - 24px));
+  border: 1px solid var(--border);
+  border-radius: 13px;
+  background: var(--surface);
+  color: var(--text);
+  box-shadow: var(--shadow-lg);
+}
+
+.notification-heading,
+.notification-meta {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  flex-wrap: wrap;
+  gap: 7px;
+}
+
+.notification-heading {
+  padding: 10px 12px;
+  border-bottom: 1px solid var(--border);
+  background: linear-gradient(120deg, var(--primary-soft), var(--surface));
+  border-radius: 12px 12px 0 0;
+}
+
+.notification-heading h3 {
+  margin: 0;
+  font-size: 0.94rem;
+}
+
+.notification-dropdown button {
+  font-size: 0.75rem;
+}
+
+.notification-feed {
+  max-height: min(390px, 55dvh);
+  overflow-y: auto;
+  overscroll-behavior: contain;
+  padding: 8px;
+}
+
+.notification-list {
+  display: grid;
+  gap: 6px;
+  padding: 0;
+  margin: 0;
+  list-style: none;
+}
+
+.notification-item {
+  padding: 8px 10px;
+  border: 1px solid var(--border);
+  border-radius: 8px;
+  background: var(--surface-muted);
+  overflow-wrap: anywhere;
+}
+
+.notification-item.unread {
+  border-inline-start: 3px solid var(--primary);
+}
+
+.notification-item p {
+  margin: 4px 0 7px;
+}
+
+.notification-meta time,
+.notification-feed > p {
+  color: var(--muted);
+}
+
+.notification-feed > p {
+  margin: 5px;
+}
+
+.notification-feed .notification-error {
+  color: var(--error);
+}
+
+@media (max-width: 900px) {
+  .notification-bell {
+    position: static;
+  }
+
+  .notification-dropdown {
+    inset: calc(100% + 6px) 12px auto auto;
+  }
+}

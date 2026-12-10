@@ -11,7 +11,7 @@ interface Props {
 export default function ChartCard({ title, children, actions, icon }: Props) {
   const { t } = useTranslation();
   return (
-    <section className="chart-card">
+    <section className="chart-card responsive-chart-card">
       <div className="page-header">
         <h3>{icon}{t(title)}</h3>
         {actions}

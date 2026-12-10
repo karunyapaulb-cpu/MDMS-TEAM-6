@@ -1,5 +1,7 @@
+import ErrorState from "../../../shared/components/ErrorState";
+import { POLLING_INTERVAL } from "../../../shared/constants/appConstants";
 import { useCallback, useState } from "react";
-
+import usePolling from "../../../shared/hooks/usePolling";
 import {
   GoogleMap,
   Marker,
@@ -32,7 +34,7 @@ export default function ZoneMap() {
   const zones = useApi(
     useCallback(() => API.get<ZoneMapData[]>("/analytics/zone-map"), []),
   );
-
+  usePolling(zones.refetch, POLLING_INTERVAL.SUMMARY, !zones.refreshing);
   const key = import.meta.env.VITE_GOOGLE_MAPS_API_KEY ?? "";
 
   const { isLoaded, loadError } = useJsApiLoader({
@@ -46,9 +48,11 @@ export default function ZoneMap() {
 
   if (!isLoaded || zones.loading) return <p>Loading map...</p>;
 
-  if (zones.error) return <p>{zones.error}</p>;
+  if (zones.error && !zones.data) return <ErrorState message={zones.error} onRetry={zones.refetch} />;
 
   return (
+    <>
+    {zones.error && <ErrorState message={zones.error} onRetry={zones.refetch} stale />}
     <GoogleMap
       mapContainerClassName="enterprise-zone-map"
       center={center}
@@ -87,5 +91,6 @@ export default function ZoneMap() {
         </InfoWindow>
       )}
     </GoogleMap>
+    </>
   );
 }

@@ -1,4 +1,7 @@
-import { useCallback, useState } from "react";
+import { POLLING_INTERVAL } from "../constants/appConstants";
+import useDebouncedValue from "../hooks/useDebouncedValue";
+import useFormatters from "../hooks/useFormatters";
+import { useMemo, useCallback, useState } from "react";
 import { Link } from "react-router-dom";
 
 import useTableParams from "../hooks/useTableParams";
@@ -14,7 +17,7 @@ import MeterImport from "./MeterImport";
 import Input from "./Input";
 import Select from "./Select";
 import { useTranslation } from "react-i18next";
-
+import usePolling from "../hooks/usePolling";
 import {
   getMeters,
   getUsers,
@@ -51,6 +54,7 @@ export default function MeterTable({
   allowAdd = false,
   initialAdd = false,
 }: Props) {
+  const { date } = useFormatters();
   // Server-side table parameters
 
   const {
@@ -96,6 +100,8 @@ export default function MeterTable({
 
   // Fetch meters
 
+  const searchPage = useMemo(() => ({ search, page }), [search, page]);
+  const { search: requestSearch, page: requestPage } = useDebouncedValue(searchPage);
   const meters = useApi(
     useCallback(
       () =>
@@ -103,16 +109,25 @@ export default function MeterTable({
           zoneId,
           userId,
           status: status || undefined,
-          search: search || undefined,
-          page,
+          search: requestSearch || undefined,
+          page: requestPage,
           pageSize,
           sortBy,
           sortDirection,
         }),
-      [zoneId, userId, status, search, page, sortBy, sortDirection],
+      [zoneId, userId, status, requestSearch, requestPage, sortBy, sortDirection],
     ),
   );
-
+  usePolling(
+    meters.refetch,
+    POLLING_INTERVAL.TABLE,
+    search === requestSearch && page === requestPage && !meters.refreshing &&
+      !formOpen &&
+      !importOpen &&
+      !saving &&
+      !confirmation &&
+      selected.length === 0,
+  );
   // Fetch customers belonging to the meter's zone
 
   const ownerZone = editing?.zoneId ?? zoneId;
@@ -208,7 +223,10 @@ export default function MeterTable({
     setMessage("");
 
     setConfirmation({
-      message: `Change ${meter.meterNumber} to ${nextStatus}?`,
+      message: `Change ${meter.meterNumber} to ${nextStatus}? ` +
+        (nextStatus === "Active"
+          ? "This also restores sign-in if the customer was deactivated because all their meters were inactive."
+          : "If this is the customer's last active meter, their account will also be deactivated."),
 
       action: () => updateMeterStatus(meter.id, nextStatus),
     });
@@ -225,7 +243,7 @@ export default function MeterTable({
     setMessage("");
 
     setConfirmation({
-      message: `Deactivate ${selected.length} selected meters?`,
+      message: `Deactivate ${selected.length} selected meters? Customers who lose their last active meter will also be deactivated.`,
 
       action: () => bulkDeactivateMeters(selected),
     });
@@ -313,6 +331,7 @@ export default function MeterTable({
             render: (meter: Meter) => (
               <input
                 type="checkbox"
+                aria-label={t("Select record {{id}}", { id: meter.meterNumber })}
                 checked={selected.includes(meter.id)}
                 disabled={meter.status !== "Active" || meters.loading || saving}
                 onChange={() => toggleSelected(meter.id)}
@@ -350,6 +369,10 @@ export default function MeterTable({
       render: (meter) => meter.zone,
     },
 
+    {
+      header: "Installed date",
+      render: (meter) => meter.installedDate ? date(meter.installedDate) : "—",
+    },
     {
       header: "Last Reading",
       sortKey: "lastReading",
@@ -394,11 +417,10 @@ export default function MeterTable({
 
       {error && !formOpen && !confirmation && <p role="alert">{error}</p>}
 
-      {meters.error && <p role="alert">{meters.error}</p>}
 
       {/* Toolbar */}
 
-      <div className="toolbar">
+      <div className="toolbar responsive-toolbar">
         <select
           value={status}
           onChange={(event) => {
@@ -447,6 +469,10 @@ export default function MeterTable({
         columns={columns}
         rowKey={(meter) => meter.id}
         loading={meters.loading}
+        error={meters.error}
+        onRetry={meters.refetch}
+        sortKey={sortBy}
+        sortDirection={sortDirection}
         total={meters.data?.total ?? 0}
         page={meters.data?.page ?? page}
         pageSize={pageSize}
@@ -487,7 +513,9 @@ export default function MeterTable({
               disabled={saving}
               value={form.meterNumber}
               aria-invalid={duplicateNumber}
-              aria-describedby={duplicateNumber ? "meter-form-error" : undefined}
+              aria-describedby={
+                duplicateNumber ? "meter-form-error" : undefined
+              }
               onChange={(event) => {
                 setForm({ ...form, meterNumber: event.target.value });
                 if (duplicateNumber) setError("");
@@ -500,13 +528,21 @@ export default function MeterTable({
                 required
                 disabled={saving || customers.loading}
                 value={form.userId || ""}
-                onChange={(event) => setForm({ ...form, userId: Number(event.target.value) })}
+                onChange={(event) =>
+                  setForm({ ...form, userId: Number(event.target.value) })
+                }
               >
                 <option value="">
-                  {t(customers.loading ? "Loading customers..." : "Select Customer")}
+                  {t(
+                    customers.loading
+                      ? "Loading customers..."
+                      : "Select Customer",
+                  )}
                 </option>
                 {activeCustomers.map((customer) => (
-                  <option key={customer.id} value={customer.id}>{customer.name}</option>
+                  <option key={customer.id} value={customer.id}>
+                    {customer.name}
+                  </option>
                 ))}
               </select>
             </label>
@@ -517,18 +553,24 @@ export default function MeterTable({
               maxLength={300}
               disabled={saving}
               value={form.address}
-              onChange={(event) => setForm({ ...form, address: event.target.value })}
+              onChange={(event) =>
+                setForm({ ...form, address: event.target.value })
+              }
             />
 
             <Select
               label="Tariff Category"
               disabled={saving}
               value={form.tariffCategory}
-              options={["Domestic", "Commercial", "Industrial"].map((category) => ({
-                value: category,
-                label: category,
-              }))}
-              onChange={(event) => setForm({ ...form, tariffCategory: event.target.value })}
+              options={["Domestic", "Commercial", "Industrial"].map(
+                (category) => ({
+                  value: category,
+                  label: category,
+                }),
+              )}
+              onChange={(event) =>
+                setForm({ ...form, tariffCategory: event.target.value })
+              }
             />
           </div>
 
@@ -541,7 +583,12 @@ export default function MeterTable({
           <div className="record-form-actions">
             <button
               type="submit"
-              disabled={saving || customers.loading || !!customers.error || form.userId === 0}
+              disabled={
+                saving ||
+                customers.loading ||
+                !!customers.error ||
+                form.userId === 0
+              }
             >
               {t(saving ? "Saving..." : "Save Meter")}
             </button>

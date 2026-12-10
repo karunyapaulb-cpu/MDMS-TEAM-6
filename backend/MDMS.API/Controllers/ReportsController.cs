@@ -7,20 +7,28 @@ using MDMS.API.Services;
 
 namespace MDMS.API.Controllers;
 
-[Authorize(Roles = "Enterprise,ZoneAdmin")]
+[Authorize(Roles = "Enterprise,ZoneAdmin,Consumer")]
 [ApiController]
 [Route("api/reports")]
 public class ReportsController(
     MdmsDbContext db,
-    CurrentUserService current)
+    CurrentUserService current,
+    EnterprisePolicyService policies,
+    AuditService audit)
     : ControllerBase
 {
+    [Authorize(Roles = "Enterprise,ZoneAdmin")]
     [HttpGet("readings")]
-    public async Task<IActionResult> GetReport(
-        DateTime from,
-        DateTime to,
-        int? meterId,
-        int? zoneId)
+    public Task<IActionResult> GetReport(DateTime from, DateTime to, int? meterId, int? zoneId)
+        => GetReportAsync(from, to, meterId, zoneId, exporting: false);
+
+    [RequirePermission(PermissionCatalog.ExportReports)]
+    [HttpGet("readings/export")]
+    public Task<IActionResult> ExportReport(DateTime from, DateTime to, int? meterId, int? zoneId)
+        => GetReportAsync(from, to, meterId, zoneId, exporting: true);
+
+    private async Task<IActionResult> GetReportAsync(
+        DateTime from, DateTime to, int? meterId, int? zoneId, bool exporting)
     {
         if (from.Date > to.Date)
         {
@@ -50,8 +58,9 @@ public class ReportsController(
         var start = from.Date;
         var end = to.Date.AddDays(1);
 
+        var cutoff = await policies.GetReadingCutoffAsync(HttpContext.RequestAborted);
         var query =
-            from reading in db.Readings
+            from reading in db.Readings.AsNoTracking().Where(r => r.Date >= cutoff)
             join meter in db.Meters
                 on reading.MeterId equals meter.Id
             where reading.Date >= start &&
@@ -62,11 +71,18 @@ public class ReportsController(
                 reading.MeterId,
                 meter.MeterNumber,
                 meter.ZoneId,
+                meter.UserId,
                 reading.Date,
                 reading.Units,
                 reading.Value,
                 reading.Notes
             };
+
+        if (current.IsConsumer)
+        {
+            var userId = current.UserId;
+            query = query.Where(r => r.UserId == userId);
+        }
 
         if (zoneId.HasValue)
         {
@@ -95,6 +111,14 @@ public class ReportsController(
             });
         }
 
-        return Ok(rows);
+        if (exporting)
+        {
+            audit.Add(AuditActions.Export, "Meter reading report");
+            await db.SaveChangesAsync(HttpContext.RequestAborted);
+        }
+        return Ok(rows.Select(r => new
+        {
+            r.Id, r.MeterId, r.MeterNumber, r.ZoneId, r.Date, r.Units, r.Value, r.Notes
+        }));
     }
 }

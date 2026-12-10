@@ -1,3 +1,4 @@
+import ErrorState from "../components/ErrorState";
 import { useCallback, useState } from "react";
 
 import PageHeader from "../components/PageHeader";
@@ -28,7 +29,7 @@ export default function Profile() {
         subtitle="Manage your personal information and security"
       />
 
-      {profile.error && <p role="alert">{profile.error}</p>}
+      {profile.error && <ErrorState message={profile.error} onRetry={profile.refetch} />}
 
       <div className="profile-tabs">
         <button

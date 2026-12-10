@@ -12,7 +12,7 @@ export interface AuthContextType {
     remember: boolean
   ) => Promise<AuthUser>;
 
-  logout: () => void;
+  logout: (expired?: boolean) => Promise<void>;
 }
 
 export const AuthContext =

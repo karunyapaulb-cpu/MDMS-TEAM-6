@@ -10,29 +10,27 @@
 }
 
 .enterprise-metric {
-  --metric-color: #6dc5ff;
-  --metric-background: #183761;
+  --metric-color: var(--chart-indigo);
   display: flex;
   align-items: center;
   gap: 10px;
   min-width: 0;
   padding: 10px 12px;
-  border: 1px solid color-mix(in srgb, var(--metric-color) 52%, var(--metric-background));
-  border-radius: 12px;
+  border: 1px solid color-mix(in srgb, var(--metric-color) 24%, var(--border));
+  border-radius: 14px;
   background:
-    radial-gradient(ellipse at 100% 130%, color-mix(in srgb, var(--metric-color) 32%, transparent), transparent 54%),
-    linear-gradient(115deg, var(--metric-background), #161e36 75%);
-  color: #f6f9ff;
+    radial-gradient(ellipse at 100% 0%, color-mix(in srgb, var(--metric-color) 22%, transparent), transparent 65%),
+    var(--workspace-panel);
+  box-shadow: var(--panel-shadow);
+  color: var(--text);
 }
 
 .enterprise-metric--meters {
-  --metric-color: #c0abff;
-  --metric-background: #423176;
+  --metric-color: var(--chart-teal);
 }
 
 .enterprise-metric--alerts {
-  --metric-color: #ffadb8;
-  --metric-background: #582c49;
+  --metric-color: var(--chart-rose);
 }
 
 .enterprise-alert-icon {
@@ -57,7 +55,7 @@
 
 .enterprise-metric p {
   margin: 0;
-  color: #dbe7ff;
+  color: var(--muted);
   font-size: 0.76rem;
   line-height: 1.25;
 }
@@ -74,21 +72,14 @@
 
 .enterprise-dashboard .enterprise-panels .chart-card {
   display: grid;
-  grid-template-rows: auto var(--dashboard-panel-height);
+  grid-template-rows: auto minmax(0, 1fr);
   align-content: start;
   min-width: 0;
+  min-height: 0;
   margin: 0;
   padding: 11px 13px;
-  border-radius: 12px;
-  background:
-    radial-gradient(ellipse at 0 0, color-mix(in srgb, var(--dashboard-chart-blue) 10%, transparent), transparent 54%),
-    var(--surface);
-}
-
-.enterprise-panels .chart-card:nth-child(even) {
-  background:
-    radial-gradient(ellipse at 0 0, color-mix(in srgb, var(--dashboard-chart-violet) 11%, transparent), transparent 54%),
-    var(--surface);
+  border-radius: 14px;
+  background: var(--workspace-panel);
 }
 
 .enterprise-dashboard .enterprise-panels .chart-card > .page-header {
@@ -163,9 +154,6 @@
   min-width: 0;
   margin: 0;
   padding: 0;
-  overflow-y: auto;
-  overscroll-behavior: contain;
-  scrollbar-color: var(--border-strong) transparent;
   list-style: none;
 }
 
@@ -204,9 +192,103 @@
   font-size: 0.68rem;
 }
 
-@media (max-width: 860px) {
+@media (max-width: 1024px), (max-height: 519px) {
+  .enterprise-dashboard .enterprise-panels .chart-card {
+    grid-template-rows: auto minmax(var(--dashboard-panel-height), auto);
+  }
+}
+
+@media (min-width: 1025px) and (min-height: 520px) {
+  .workspace-shell:has(.enterprise-dashboard) {
+    height: 100dvh;
+    min-height: 0;
+  }
+
+  .workspace-shell .main-area:has(> .page-content > .enterprise-dashboard),
+  .workspace-shell .page-content:has(> .enterprise-dashboard),
   .enterprise-dashboard {
-    --dashboard-panel-height: 190px;
+    display: flex;
+    flex-direction: column;
+  }
+
+  .workspace-shell .page-content:has(> .enterprise-dashboard) {
+    flex: 1 1 0;
+    min-height: 0;
+    width: 100%;
+    padding-block: 8px;
+  }
+
+  .enterprise-dashboard {
+    flex: 1 1 0;
+    min-height: 0;
+    gap: 10px;
+  }
+
+  .enterprise-dashboard .enterprise-metrics,
+  .workspace-shell .enterprise-dashboard .stats-grid {
+    margin-bottom: 0;
+  }
+
+  .enterprise-dashboard .enterprise-metric,
+  .workspace-shell .enterprise-dashboard .stat-card {
+    padding-block: 5px;
+  }
+
+  .enterprise-dashboard > section > h3 {
+    margin: 0 0 4px;
+  }
+
+  .workspace-shell .enterprise-dashboard .stat-card h2 {
+    margin: 2px 0 0;
+    font-size: clamp(1.15rem, 1.65vw, 1.4rem);
+    line-height: 1.15;
+  }
+
+  .enterprise-dashboard .enterprise-panels {
+    flex: 1 1 0;
+    min-height: 0;
+    grid-template-rows: minmax(0, 1.15fr) minmax(0, 1fr);
+    margin-bottom: 0;
+  }
+
+  .enterprise-dashboard .enterprise-panels .chart-card {
+    padding-block: 6px;
+  }
+
+  .enterprise-dashboard .enterprise-panels .chart-card > .page-header {
+    margin-bottom: 4px;
+  }
+
+  .enterprise-alerts {
+    gap: 3px;
+  }
+
+  .enterprise-alerts li {
+    min-height: 0;
+    padding-block: 2px;
+  }
+
+  .enterprise-alerts li > div {
+    display: grid;
+    grid-template-columns: minmax(0, auto) max-content;
+    justify-content: start;
+    align-items: baseline;
+    gap: 6px;
+  }
+
+  .enterprise-alerts strong {
+    overflow: hidden;
+    text-overflow: ellipsis;
+    white-space: nowrap;
+  }
+
+  .enterprise-alerts p {
+    margin: 0;
+  }
+
+  .enterprise-alert-icon {
+    width: 20px;
+    height: 20px;
   }
 }
 

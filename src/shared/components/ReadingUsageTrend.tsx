@@ -15,6 +15,7 @@ interface Props {
   from: string;
   to: string;
   grouping: UsageGrouping;
+  color: string;
 }
 
 const dayMs = 86_400_000;
@@ -35,7 +36,7 @@ function nextMonth(timestamp: number) {
   return Date.UTC(date.getUTCFullYear(), date.getUTCMonth() + 1, 1);
 }
 
-export default function ReadingUsageTrend({ loadReadings, maxDays, from, to, grouping }: Props) {
+export default function ReadingUsageTrend({ loadReadings, maxDays, from, to, grouping, color }: Props) {
   const { t } = useTranslation();
   const fillId = useId();
   const start = Date.parse(from);
@@ -116,8 +117,8 @@ export default function ReadingUsageTrend({ loadReadings, maxDays, from, to, gro
           <BarChart data={buckets} margin={{ top: 6, right: 8 }}>
             <defs>
               <linearGradient id={fillId} x1="0" y1="0" x2="0" y2="1">
-                <stop offset="0%" stopColor="var(--usage-chart-teal, #0ea5a0)" />
-                <stop offset="100%" stopColor="var(--dashboard-chart-blue)" />
+                <stop offset="0%" stopColor={color} />
+                <stop offset="100%" stopColor={color} stopOpacity={0.68} />
               </linearGradient>
             </defs>
             <CartesianGrid strokeDasharray="3 3" vertical={false} />

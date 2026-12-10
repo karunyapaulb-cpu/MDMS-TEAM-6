@@ -36,7 +36,9 @@ export async function exportReadingReport(
   meterId?: number,
   zoneId?: number
 ) {
-  const response = await getReadingReport(from, to, meterId, zoneId);
+  const response = await API.get<ReportReading[]>("/reports/readings/export", {
+    params: { from, to, meterId, zoneId },
+  });
   const rows = response.data;
 
   if (format === "csv") {

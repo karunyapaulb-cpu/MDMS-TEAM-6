@@ -25,9 +25,11 @@ public record CreateZoneRequest(
     string AdminName,
 
     [Required, EmailAddress, MaxLength(254)]
+    [RegularExpression(ContactValidation.EmailPattern, ErrorMessage = ContactValidation.EmailHint)]
     string AdminEmail,
 
-    [Required, Phone, MaxLength(20)]
+    [Required, MaxLength(20)]
+    [RegularExpression(ContactValidation.PhonePattern, ErrorMessage = ContactValidation.PhoneHint)]
     string AdminPhone
 );
 

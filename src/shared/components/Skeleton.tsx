@@ -1,9 +1,10 @@
 export default function Skeleton() {
   return (
-    <div aria-label="Loading content">
-      <div className="skeleton" />
-      <div className="skeleton" />
-      <div className="skeleton" />
+    <div role="status">
+      <span className="sr-only">Loading content</span>
+      <div className="skeleton" aria-hidden="true" />
+      <div className="skeleton" aria-hidden="true" />
+      <div className="skeleton" aria-hidden="true" />
     </div>
   );
 }

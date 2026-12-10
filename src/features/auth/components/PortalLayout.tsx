@@ -1,5 +1,5 @@
 import type { ReactNode } from "react";
-import { Zap } from "lucide-react";
+import { Gauge } from "lucide-react";
 import { useTranslation } from "react-i18next";
 import "./portal.css";
 
@@ -18,7 +18,7 @@ export default function PortalLayout({
       <section className="portal-intro">
         <div className="portal-rings" aria-hidden="true" />
         <div className="portal-brand">
-          <span className="portal-mark"><Zap size={21} aria-hidden="true" /></span>
+          <span className="portal-mark"><Gauge size={21} aria-hidden="true" /></span>
           <div>
             <strong>MDMS</strong>
             <small>{t("Meter Data Management System")}</small>

@@ -5,7 +5,9 @@ import useAuth from "../../auth/hooks/useAuth";
 
 export default function Alerts() {
   const { user } = useAuth();
+
   const zoneId = user?.zoneId ?? undefined;
+
   return (
     <>
       <PageHeader

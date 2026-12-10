@@ -1,140 +1,133 @@
-import { useCallback, useEffect } from "react";
+import ErrorState from "../../../shared/components/ErrorState";
+import { POLLING_INTERVAL } from "../../../shared/constants/appConstants";
+import useFormatters from "../../../shared/hooks/useFormatters";
+import { useCallback, useEffect, useState } from "react";
 
 import PageHeader from "../../../shared/components/PageHeader";
+import Tabs from "../../../shared/components/Tabs";
+import EmptyState from "../../../shared/components/EmptyState";
+import Skeleton from "../../../shared/components/Skeleton";
+import StatusBadge from "../../../shared/components/StatusBadge";
 
-import DataTable from "../../../shared/components/DataTable";
-
-import type { Column } from "../../../shared/components/DataTable";
-
-import type { Notification } from "../../../shared/types/models";
-
+import usePolling from "../../../shared/hooks/usePolling";
+import useAuth from "../../auth/hooks/useAuth";
 import useApi from "../../../shared/hooks/useApi";
 
-import useTableParams from "../../../shared/hooks/useTableParams";
-
-import {
-  getInbox,
-  markNotificationRead,
-  markAllNotificationsRead,
-} from "../../../services/notificationService";
+import { getNotifications } from "../services/userService";
 
 export default function Alerts() {
-  const {
-    search,
-    status,
-    page,
-    sortBy,
-    sortDirection,
-    setSearch,
-    setStatus,
-    setPage,
-    setSort,
-  } = useTableParams("timestamp", "desc");
+  const { dateTime } = useFormatters();
+  const { user } = useAuth();
 
-  const inbox = useApi(
-    useCallback(
-      () =>
-        getInbox({
-          search,
-          status,
-          page,
-          pageSize: 10,
-          sortBy,
-          sortDirection,
-        }),
-      [search, status, page, sortBy, sortDirection],
-    ),
+  const userId = user?.id;
+
+  const [tab, setTab] = useState("All");
+
+  const {
+    data,
+    loading,
+    error,
+    refetch,
+    refreshing,
+  } = useApi(
+    useCallback(() => {
+      if (!userId) {
+        return Promise.reject(
+          new Error("User session is unavailable."),
+        );
+      }
+
+      return getNotifications(
+        userId,
+        tab === "Unread",
+      );
+    }, [userId, tab]),
   );
 
-  const { refetch } = inbox;
+  // Automatically retrieve new notifications.
+
+  usePolling(
+    refetch,
+    POLLING_INTERVAL.LIVE,
+    !!userId && !refreshing,
+  );
+
+  // Refresh when notifications are marked as read
+  // through the notification bell.
 
   useEffect(() => {
-    window.addEventListener("mdms-notifications-changed", refetch);
+    window.addEventListener(
+      "mdms-notifications-changed",
+      refetch,
+    );
 
     return () => {
-      window.removeEventListener("mdms-notifications-changed", refetch);
+      window.removeEventListener(
+        "mdms-notifications-changed",
+        refetch,
+      );
     };
   }, [refetch]);
 
-  const columns: Column<Notification>[] = [
-    {
-      header: "Type",
-      sortKey: "type",
-      render: (item) => item.type,
-    },
-    {
-      header: "Message",
-      sortKey: "message",
-      render: (item) => item.message,
-    },
-    {
-      header: "Date",
-      sortKey: "timestamp",
-      render: (item) => new Date(item.timestamp).toLocaleString(),
-    },
-    {
-      header: "Status",
-      sortKey: "status",
-      render: (item) => (item.isRead ? "Read" : "Unread"),
-    },
-    {
-      header: "Actions",
-      render: (item) =>
-        !item.isRead && (
-          <button
-            onClick={async () => {
-              try {
-                await markNotificationRead(item.id);
-              } catch {
-                window.alert("Unable to mark notification as read.");
-              }
-            }}
-          >
-            Mark as read
-          </button>
-        ),
-    },
-  ];
-
   return (
-    <section>
-      <PageHeader title="Alerts & Notifications" />
+    <>
+      <PageHeader
+        title="Alerts & Notifications"
+        subtitle="Stay updated with your electricity account"
+      />
 
-      <div className="toolbar">
-        <select aria-label="Notification status" value={status} onChange={(e) => setStatus(e.target.value)}>
-          <option value="">All statuses</option>
-          <option value="Read">Read</option>
-          <option value="Unread">Unread</option>
-        </select>
+      <div className="live-chart-header">
+        <span className="live-indicator">
+          <span className="live-dot" />
 
-        <button
-          type="button"
-          onClick={async () => {
-            try {
-              await markAllNotificationsRead();
-            } catch {
-              window.alert("Unable to update notifications.");
-            }
-          }}
-        >
-          Mark all as read
-        </button>
-        <span className="toolbar-count">Unread: {inbox.data?.unreadCount ?? 0}</span>
+          {refreshing
+            ? "Updating..."
+            : "Live updates"}
+        </span>
       </div>
 
-      <DataTable
-        rows={inbox.data?.items ?? []}
-        columns={columns}
-        rowKey={(item) => item.id}
-        loading={inbox.loading}
-        total={inbox.data?.total ?? 0}
-        page={inbox.data?.page ?? page}
-        pageSize={10}
-        onPageChange={setPage}
-        search={search}
-        onSearch={setSearch}
-        onSort={setSort}
+      <Tabs
+        tabs={["All", "Unread"]}
+        active={tab}
+        onChange={setTab}
       />
-    </section>
+
+      <br />
+
+      {error && <ErrorState message={error} onRetry={refetch} stale={Boolean(data)} />}
+
+      {loading && !data ? (
+        <Skeleton />
+      ) : !data && error ? null : !data?.length ? (
+        <EmptyState
+          message="No notifications available"
+        />
+      ) : (
+        data.map((notification) => (
+          <article
+            key={notification.id}
+            className={`notification ${
+              notification.isRead ? "" : "unread"
+            }`}
+          >
+            <div className="page-header">
+              <strong>
+                {notification.type}
+              </strong>
+
+              {!notification.isRead && (
+                <StatusBadge status="Unread" />
+              )}
+            </div>
+
+            <p>{notification.message}</p>
+
+            <small>
+              {dateTime(notification.timestamp)}
+            </small>
+          </article>
+        ))
+      )}
+    </>
   );
 }

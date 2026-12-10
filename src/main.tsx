@@ -1,3 +1,4 @@
+import ErrorBoundary from "./shared/components/ErrorBoundary";
 import { StrictMode } from "react";
 import { createRoot } from "react-dom/client";
 import App from "./App";
@@ -15,6 +16,8 @@ i18n.on("languageChanged", (language) => {
 
 createRoot(document.getElementById("root")!).render(
   <StrictMode>
-    <App />
+    <ErrorBoundary>
+      <App />
+    </ErrorBoundary>
   </StrictMode>,
 );

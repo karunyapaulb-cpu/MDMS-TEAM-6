@@ -1,3 +1,4 @@
+import ErrorState from "../../../shared/components/ErrorState";
 import { useCallback } from "react";
 
 import PageHeader from "../../../shared/components/PageHeader";
@@ -23,7 +24,7 @@ export default function Settings() {
         subtitle="Manage monitoring thresholds and zone preferences"
       />
 
-      {settings.error && <p role="alert">{settings.error}</p>}
+      {settings.error && <ErrorState message={settings.error} onRetry={settings.refetch} />}
 
       {!settings.data ? (
         settings.loading ? (

@@ -1,10 +1,14 @@
-import { useCallback, useState } from "react";
+import useDebouncedValue from "../hooks/useDebouncedValue";
+import useFormatters from "../hooks/useFormatters";
+import { useMemo, useCallback, useState } from "react";
 
 import { useTranslation } from "react-i18next";
+import { emailHint, emailPattern, phoneHint, phonePattern } from "../constants/contactValidation";
 import Modal from "./Modal";
 import Input from "./Input";
 import StatusBadge from "./StatusBadge";
 import DataTable from "./DataTable";
+import UserDetails from "./UserDetails";
 
 import type { Column } from "./DataTable";
 
@@ -38,6 +42,7 @@ const emptyForm: CustomerRequest = {
 const pageSize = 10;
 
 export default function CustomerTable({ zoneId, enterprise = false }: Props) {
+  const { dateTime } = useFormatters();
   const { t } = useTranslation();
   // Server-side table parameters
 
@@ -58,6 +63,7 @@ export default function CustomerTable({ zoneId, enterprise = false }: Props) {
   const [open, setOpen] = useState(false);
 
   const [editing, setEditing] = useState<User | null>(null);
+  const [selectedUser, setSelectedUser] = useState<User | null>(null);
 
   const [form, setForm] = useState<CustomerRequest>(emptyForm);
 
@@ -70,20 +76,22 @@ export default function CustomerTable({ zoneId, enterprise = false }: Props) {
 
   // Fetch paginated users from backend
 
+  const searchPage = useMemo(() => ({ search, page }), [search, page]);
+  const { search: requestSearch, page: requestPage } = useDebouncedValue(searchPage);
   const users = useApi(
     useCallback(
       () =>
         getPagedUsers({
           zoneId,
           role: enterprise ? undefined : "Consumer",
-          search,
+          search: requestSearch,
           status,
-          page,
+          page: requestPage,
           pageSize,
           sortBy,
           sortDirection,
         }),
-      [zoneId, enterprise, search, status, page, sortBy, sortDirection],
+      [zoneId, enterprise, requestSearch, status, requestPage, sortBy, sortDirection],
     ),
   );
 
@@ -189,7 +197,12 @@ export default function CustomerTable({ zoneId, enterprise = false }: Props) {
     {
       header: "Name",
       sortKey: "name",
-      render: (user) => <strong className="customer-table-text" title={user.name}>{user.name}</strong>,
+      render: (user) => (
+        <button type="button" className="customer-table-text customer-details-link"
+          title={user.name} onClick={() => setSelectedUser(user)} aria-haspopup="dialog">
+          {user.name}
+        </button>
+      ),
     },
 
     {
@@ -216,6 +229,14 @@ export default function CustomerTable({ zoneId, enterprise = false }: Props) {
       render: (user) => <StatusBadge status={user.status} />,
     },
 
+    {
+      header: "Created at",
+      render: (user) => user.createdAt ? dateTime(user.createdAt) : "—",
+    },
+    {
+      header: "Deactivated at",
+      render: (user) => user.deactivatedAt ? dateTime(user.deactivatedAt) : "—",
+    },
     {
       header: "Actions",
       render: (user) => (
@@ -258,19 +279,18 @@ export default function CustomerTable({ zoneId, enterprise = false }: Props) {
   );
 
   return (
-    <section>
+    <section className="customer-table-section">
       {/* Success and error messages */}
 
       {message && <p role="status">{message}</p>}
 
       {error && !open && <p className="record-form-error" role="alert">{t(error)}</p>}
 
-      {users.error && <p role="alert">{users.error}</p>}
 
       {/* Filters and Add Customer button */}
 
       {!enterprise && (
-        <div className="toolbar">
+        <div className="toolbar responsive-toolbar">
           {statusFilter}
           <button type="button" disabled={saving} onClick={openAdd}>
             {t("Add Customer")}
@@ -288,6 +308,10 @@ export default function CustomerTable({ zoneId, enterprise = false }: Props) {
         columns={columns}
         rowKey={(user) => user.id}
         loading={users.loading}
+        error={users.error}
+        onRetry={users.refetch}
+        sortKey={sortBy}
+        sortDirection={sortDirection}
         total={users.data?.total ?? 0}
         page={users.data?.page ?? page}
         pageSize={pageSize}
@@ -296,6 +320,12 @@ export default function CustomerTable({ zoneId, enterprise = false }: Props) {
         onSearch={setSearch}
         onSort={setSort}
       />
+
+      {selectedUser && (
+        <Modal open title={selectedUser.name} onClose={() => setSelectedUser(null)}>
+          <UserDetails userId={selectedUser.id} enterprise={enterprise} />
+        </Modal>
+      )}
 
       {/* Add Customer / Edit User Modal */}
 
@@ -324,6 +354,8 @@ export default function CustomerTable({ zoneId, enterprise = false }: Props) {
               label="Email"
               type="email"
               autoComplete="email"
+              pattern={emailPattern}
+              title={t(emailHint)}
               maxLength={254}
               required
               disabled={saving}
@@ -339,6 +371,8 @@ export default function CustomerTable({ zoneId, enterprise = false }: Props) {
               label="Phone"
               type="tel"
               autoComplete="tel"
+              pattern={phonePattern}
+              title={t(phoneHint)}
               maxLength={20}
               required
               disabled={saving}
@@ -348,7 +382,7 @@ export default function CustomerTable({ zoneId, enterprise = false }: Props) {
           </div>
 
           {!editing && (
-            <p className="record-form-hint">{t("Login credentials will be sent to the customer's email.")}</p>
+            <p className="record-form-hint">{t("The customer will receive an email with a link to set their password.")}</p>
           )}
 
           {error && (

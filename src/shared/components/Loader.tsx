@@ -1,3 +1,3 @@
 export default function Loader() {
-  return <div className="loader">Loading...</div>;
+  return <div className="loader" role="status">Loading...</div>;
 }

@@ -1,12 +1,10 @@
+using MDMS.API.Middleware;
 using Microsoft.EntityFrameworkCore;
 using MDMS.API.Data;
 using MDMS.API.Services;
 using MDMS.API.Models;
 using Microsoft.AspNetCore.Identity;
 using System.Security.Claims;
-using MDMS.API.Services;
-using MDMS.API.Models;
-using Microsoft.AspNetCore.Identity;
 using Microsoft.AspNetCore.Authentication.JwtBearer;
 using Microsoft.IdentityModel.Tokens;
 using Microsoft.AspNetCore.Authorization;
@@ -25,13 +23,22 @@ builder.Services.AddDbContext<MdmsDbContext>(options =>
         builder.Configuration.GetConnectionString(
             "DefaultConnection")));
 
+var allowedOrigins = builder.Configuration
+    .GetSection("Cors:AllowedOrigins")
+    .Get<string[]>()
+    ?? new[]
+    {
+        "http://localhost:5173"
+    };
+
 builder.Services.AddCors(options =>
 {
-    options.AddPolicy("ReactApp", policy =>
+    options.AddPolicy("Frontend", policy =>
     {
-        policy.WithOrigins("http://localhost:5173")
-              .AllowAnyHeader()
-              .AllowAnyMethod();
+        policy
+            .WithOrigins(allowedOrigins)
+            .AllowAnyHeader()
+            .AllowAnyMethod();
     });
 });
 
@@ -113,15 +120,91 @@ builder.Services.AddAuthorization(options =>
             .Build();
 });
 
+// PHASE 3 - BILLING SERVICES
+
+builder.Services
+    .AddScoped<BillGenerationService>();
+
+builder.Services
+    .AddScoped<OverdueBillService>();
+
+builder.Services
+    .AddHostedService<BillingBackgroundService>();
+// Phase 3 - Payment services
+
+builder.Services.AddScoped<MockPaymentGateway>();
+
+builder.Services.AddScoped<PaymentService>();
+
+// Phase 3 - Live meter reading simulation
+
+builder.Services
+    .AddOptions<ReadingSimulatorOptions>()
+    .Bind(builder.Configuration.GetSection(
+        "ReadingSimulator"))
+    .Validate(o =>
+        o.IntervalSeconds >= 10
+        && o.IntervalSeconds <= 30,
+        "Reading interval must be 10 to 30 seconds.")
+    .Validate(o =>
+        o.SpikeProbability >= 0
+        && o.SpikeProbability <= 1,
+        "Invalid spike probability.")
+    .Validate(o =>
+        o.GapProbability >= 0
+        && o.GapProbability <= 1,
+        "Invalid gap probability.")
+    .Validate(o =>
+        o.SimulatedMinutesPerReading > 0,
+        "Simulated duration must be positive.")
+    .ValidateOnStart();
+
+builder.Services
+    .AddScoped<MeterReadingSimulator>();
+
+builder.Services
+    .AddHostedService<ReadingBackgroundService>();
+
+builder.Services.AddScoped<AlertEngineService>();
+
+builder.Services.AddHostedService<
+    AlertBackgroundService>();
+
+// PHASE 3: NOTIFICATION DELIVERY
+
+builder.Services.AddScoped<SmsService>();
+
+builder.Services.AddScoped<
+    NotificationDeliveryService>();
+
+builder.Services.AddHostedService<
+    NotificationBackgroundService>();
+
+// PHASE 3: PAYMENT REMINDERS
+
+builder.Services.AddScoped<
+    PaymentReminderService>();
+
+builder.Services.AddHostedService<
+    PaymentReminderBackgroundService>();
+
+builder.Services.AddScoped<EnterprisePolicyService>();
+builder.Services.AddScoped<RetentionService>();
+builder.Services.AddHostedService<RetentionBackgroundService>();
+builder.Services.AddScoped<PermissionService>();
+
+builder.Services.AddProblemDetails();
+builder.Services.AddExceptionHandler<GlobalExceptionHandler>();
 
 var app = builder.Build();
+app.UseExceptionHandler();
 if (app.Environment.IsDevelopment())
 {
     app.UseSwagger();
     app.UseSwaggerUI();
 }
 
-app.UseCors("ReactApp");
+app.UseCors("Frontend");
 app.UseAuthentication();
 app.UseAuthorization();
 
