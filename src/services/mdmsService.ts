@@ -128,7 +128,7 @@ export interface CustomerRequest {
 export const createCustomer = (
   data: CustomerRequest
 ) =>
-  API.post("/users", data);
+  API.post<{ id: number; message?: string }>("/users", data);
 
 export const updateUser = (
   id: number,

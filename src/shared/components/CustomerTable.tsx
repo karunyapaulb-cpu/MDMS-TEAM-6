@@ -31,6 +31,9 @@ import type { User } from "../types/models";
 interface Props {
   zoneId?: number;
   enterprise?: boolean;
+  initialAdd?: boolean;
+  onCreated?: (customerId: number, message: string) => void;
+  onCancelAdd?: () => void;
 }
 
 const emptyForm: CustomerRequest = {
@@ -41,7 +44,7 @@ const emptyForm: CustomerRequest = {
 
 const pageSize = 10;
 
-export default function CustomerTable({ zoneId, enterprise = false }: Props) {
+export default function CustomerTable({ zoneId, enterprise = false, initialAdd = false, onCreated, onCancelAdd }: Props) {
   const { dateTime } = useFormatters();
   const { t } = useTranslation();
   // Server-side table parameters
@@ -60,7 +63,7 @@ export default function CustomerTable({ zoneId, enterprise = false }: Props) {
 
   // Form states
 
-  const [open, setOpen] = useState(false);
+  const [open, setOpen] = useState(initialAdd && !enterprise);
 
   const [editing, setEditing] = useState<User | null>(null);
   const [selectedUser, setSelectedUser] = useState<User | null>(null);
@@ -141,8 +144,12 @@ export default function CustomerTable({ zoneId, enterprise = false }: Props) {
         setMessage("User updated successfully.");
       } else {
         const response = await createCustomer(form);
-
-        setMessage(response.data.message ?? "Customer created successfully.");
+        const message = response.data.message ?? "Customer created successfully.";
+        if (onCreated) {
+          onCreated(response.data.id, message);
+          return;
+        }
+        setMessage(message);
 
         setPage(1);
       }
@@ -334,6 +341,10 @@ export default function CustomerTable({ zoneId, enterprise = false }: Props) {
         title={editing ? t("Edit User") : t("Add Customer")}
         onClose={() => {
           if (!saving) {
+            if (!editing && onCancelAdd) {
+              onCancelAdd();
+              return;
+            }
             setOpen(false);
             setError("");
           }

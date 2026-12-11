@@ -1,7 +1,7 @@
 import { POLLING_INTERVAL } from "../constants/appConstants";
 import useDebouncedValue from "../hooks/useDebouncedValue";
 import useFormatters from "../hooks/useFormatters";
-import { useMemo, useCallback, useState } from "react";
+import { useMemo, useCallback, useId, useState } from "react";
 import { Link } from "react-router-dom";
 
 import useTableParams from "../hooks/useTableParams";
@@ -36,6 +36,8 @@ interface Props {
   enterprise?: boolean;
   allowAdd?: boolean;
   initialAdd?: boolean;
+  initialDraft?: MeterRequest;
+  customerNotice?: string;
 }
 
 const emptyForm: MeterRequest = {
@@ -53,6 +55,8 @@ export default function MeterTable({
   enterprise = false,
   allowAdd = false,
   initialAdd = false,
+  initialDraft,
+  customerNotice,
 }: Props) {
   const { date } = useFormatters();
   // Server-side table parameters
@@ -79,7 +83,9 @@ export default function MeterTable({
 
   const [editing, setEditing] = useState<Meter | null>(null);
 
-  const [form, setForm] = useState<MeterRequest>(emptyForm);
+  const [form, setForm] = useState<MeterRequest>(initialDraft ?? emptyForm);
+  const [addNotice, setAddNotice] = useState(customerNotice);
+  const customerId = useId();
 
   const [selected, setSelected] = useState<number[]>([]);
 
@@ -154,6 +160,7 @@ export default function MeterTable({
   function openAdd() {
     setEditing(null);
     setForm({ ...emptyForm });
+    setAddNotice(undefined);
     setError("");
     setMessage("");
     setFormOpen(true);
@@ -505,6 +512,7 @@ export default function MeterTable({
         }}
       >
         <form className="record-form" onSubmit={saveMeter}>
+          {!editing && addNotice && <p className="record-form-hint" role="status">{t(addNotice)}</p>}
           <div className="record-form-fields">
             <Input
               label="Meter Number"
@@ -522,9 +530,10 @@ export default function MeterTable({
               }}
             />
 
-            <label className="form-field">
-              <span>{t("Customer")}</span>
+            <div className="form-field">
+              <label htmlFor={customerId}>{t("Customer")}</label>
               <select
+                id={customerId}
                 required
                 disabled={saving || customers.loading}
                 value={form.userId || ""}
@@ -545,7 +554,12 @@ export default function MeterTable({
                   </option>
                 ))}
               </select>
-            </label>
+              {allowAdd && !enterprise && !editing && !saving && (
+                <Link to="/zone/users?add=true" state={{ meterDraft: form }}>
+                  {t("Add Customer")}
+                </Link>
+              )}
+            </div>
 
             <Input
               label="Address"
