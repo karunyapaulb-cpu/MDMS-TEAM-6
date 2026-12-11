@@ -1,3 +1,4 @@
+import { useTranslation } from "react-i18next";
 interface Props {
   page: number;
   total: number;
@@ -6,12 +7,13 @@ interface Props {
 }
 
 export default function Pagination({ page, total, pageSize, onChange }: Props) {
+  const { t } = useTranslation();
   const pages = Math.max(1, Math.ceil(total / pageSize));
 
   return (
     <div className="pagination">
       <button disabled={page <= 1} onClick={() => onChange(page - 1)}>
-        Previous
+        {t("Previous")}
       </button>
 
       <span>
@@ -19,7 +21,7 @@ export default function Pagination({ page, total, pageSize, onChange }: Props) {
       </span>
 
       <button disabled={page >= pages} onClick={() => onChange(page + 1)}>
-        Next
+        {t("Next")}
       </button>
     </div>
   );

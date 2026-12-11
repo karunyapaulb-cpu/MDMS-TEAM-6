@@ -1,3 +1,4 @@
+import { useTranslation } from "react-i18next";
 import ErrorState from "../../../shared/components/ErrorState";
 import { POLLING_INTERVAL } from "../../../shared/constants/appConstants";
 import { useCallback, useState } from "react";
@@ -17,6 +18,7 @@ import usePolling from "../../../shared/hooks/usePolling";
 import { getZoneComparison } from "../services/enterpriseService";
 
 export default function Reports() {
+  const { t } = useTranslation();
   const [period, setPeriod] = useState("Month");
 
   const { data, loading, error, refetch, refreshing } = useApi(
@@ -53,7 +55,7 @@ export default function Reports() {
         <div className="live-chart-header">
           <span className="live-indicator">
             <span className="live-dot" />
-            Live updates
+            {t("Live updates")}
           </span>
         </div>
 

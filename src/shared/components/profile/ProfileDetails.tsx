@@ -1,3 +1,4 @@
+import { useTranslation } from "react-i18next";
 import SettingsEditor from "../SettingsEditor";
 
 import {
@@ -17,6 +18,7 @@ export default function ProfileDetails({
   profile,
   onSaved,
 }: Props) {
+  const { t } = useTranslation();
 
   return (
     <SettingsEditor
@@ -36,9 +38,9 @@ export default function ProfileDetails({
 
         <div className="settings-section">
 
-          <h3>Personal Information</h3>
+          <h3>{t("Personal Information")}</h3>
 
-          <label>Full Name</label>
+          <label>{t("Full Name")}</label>
 
           <input
             required
@@ -49,7 +51,7 @@ export default function ProfileDetails({
             }
           />
 
-          <label>Email Address</label>
+          <label>{t("Email Address")}</label>
 
           <input
             type="email"
@@ -57,7 +59,7 @@ export default function ProfileDetails({
             readOnly
           />
 
-          <label>Phone Number</label>
+          <label>{t("Phone Number")}</label>
 
           <input
             type="tel"
@@ -69,14 +71,14 @@ export default function ProfileDetails({
             }
           />
 
-          <label>Role</label>
+          <label>{t("Role")}</label>
 
           <input
             value={profile.role}
             readOnly
           />
 
-          <label>Account Status</label>
+          <label>{t("Account Status")}</label>
 
           <input
             value={profile.status}

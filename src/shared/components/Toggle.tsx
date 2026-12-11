@@ -1,3 +1,5 @@
+import { useTranslation } from "react-i18next";
+
 interface Props {
   label: string;
   checked: boolean;
@@ -5,9 +7,10 @@ interface Props {
 }
 
 export default function Toggle({ label, checked, onChange }: Props) {
+  const { t } = useTranslation();
   return (
     <label className="toggle-row">
-      <span>{label}</span>
+      <span>{t(label)}</span>
 
       <input
         type="checkbox"

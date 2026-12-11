@@ -282,7 +282,7 @@ export default function CustomerTable({ zoneId, enterprise = false }: Props) {
     <section className="customer-table-section">
       {/* Success and error messages */}
 
-      {message && <p role="status">{message}</p>}
+      {message && <p role="status">{t(message)}</p>}
 
       {error && !open && <p className="record-form-error" role="alert">{t(error)}</p>}
 
@@ -302,8 +302,8 @@ export default function CustomerTable({ zoneId, enterprise = false }: Props) {
 
       <DataTable
         toolbar={enterprise ? statusFilter : undefined}
-        searchPlaceholder={enterprise ? "Search name, email or phone" : undefined}
-        rowCountLabel={enterprise ? "users" : undefined}
+        searchPlaceholder={enterprise ? t("Search name, email or phone") : undefined}
+        rowCountLabel={enterprise ? t("users") : undefined}
         rows={rows}
         columns={columns}
         rowKey={(user) => user.id}
@@ -331,7 +331,7 @@ export default function CustomerTable({ zoneId, enterprise = false }: Props) {
 
       <Modal
         open={open}
-        title={editing ? "Edit User" : "Add Customer"}
+        title={editing ? t("Edit User") : t("Add Customer")}
         onClose={() => {
           if (!saving) {
             setOpen(false);

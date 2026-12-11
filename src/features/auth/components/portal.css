@@ -41,6 +41,21 @@
   --ring-y: 87%;
 }
 
+.portal-topbar {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: space-between;
+  gap: 12px;
+}
+
+.portal-topbar .language-selector {
+  background: #182849;
+  border-color: #425a88;
+  color: #f8faff;
+  color-scheme: dark;
+}
+
 .portal-brand,
 .portal-badges li,
 .portal-features li,

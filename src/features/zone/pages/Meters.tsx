@@ -1,13 +1,15 @@
+import { useTranslation } from "react-i18next";
 import PageHeader from "../../../shared/components/PageHeader";
 import MeterTable from "../../../shared/components/MeterTable";
 
 import useAuth from "../../auth/hooks/useAuth";
 
 export default function Meters() {
+  const { t } = useTranslation();
   const { user } = useAuth();
 
   if (!user?.zoneId) {
-    return <p>No zone assigned.</p>;
+    return <p>{t("No zone assigned.")}</p>;
   }
 
   return (

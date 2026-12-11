@@ -1,3 +1,4 @@
+import { useTranslation } from "react-i18next";
 import ErrorState from "../../../shared/components/ErrorState";
 import { useCallback } from "react";
 
@@ -15,6 +16,7 @@ import {
 } from "../../../services/mdmsService";
 
 export default function Settings() {
+  const { t } = useTranslation();
   const settings = useApi(useCallback(() => getZoneSettings(), []));
 
   return (
@@ -35,9 +37,9 @@ export default function Settings() {
           {(values, update) => (
             <>
               <div className="settings-section">
-                <h3>Consumption Thresholds</h3>
+                <h3>{t("Consumption Thresholds")}</h3>
 
-                <label>High Consumption Threshold (kWh)</label>
+                <label>{t("High Consumption Threshold (kWh)")}</label>
 
                 <input
                   type="number"
@@ -50,7 +52,7 @@ export default function Settings() {
                   }
                 />
 
-                <label>Low Consumption Threshold (kWh)</label>
+                <label>{t("Low Consumption Threshold (kWh)")}</label>
 
                 <input
                   type="number"
@@ -63,7 +65,7 @@ export default function Settings() {
                   }
                 />
 
-                <label>Abnormal Reading Frequency</label>
+                <label>{t("Abnormal Reading Frequency")}</label>
 
                 <input
                   type="number"
@@ -75,7 +77,7 @@ export default function Settings() {
                   }
                 />
 
-                <label>Inactive Duration (hours)</label>
+                <label>{t("Inactive Duration (hours)")}</label>
 
                 <input
                   type="number"
@@ -89,10 +91,10 @@ export default function Settings() {
               </div>
 
               <div className="settings-section">
-                <h3>Notification Settings</h3>
+                <h3>{t("Notification Settings")}</h3>
 
                 <label className="setting-toggle">
-                  Email Notifications
+                  {t("Email Notifications")}
                   <input
                     type="checkbox"
                     checked={values.emailEnabled}
@@ -101,7 +103,7 @@ export default function Settings() {
                 </label>
 
                 <label className="setting-toggle">
-                  SMS Notifications
+                  {t("SMS Notifications")}
                   <input
                     type="checkbox"
                     checked={values.smsEnabled}
@@ -111,9 +113,9 @@ export default function Settings() {
               </div>
 
               <div className="settings-section">
-                <h3>Data Management</h3>
+                <h3>{t("Data Management")}</h3>
 
-                <label>Data Retention Period (days)</label>
+                <label>{t("Data Retention Period (days)")}</label>
 
                 <input
                   type="number"

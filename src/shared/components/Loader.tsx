@@ -1,3 +1,5 @@
+import { useTranslation } from "react-i18next";
 export default function Loader() {
-  return <div className="loader" role="status">Loading...</div>;
+  const { t } = useTranslation();
+  return <div className="loader" role="status">{t("Loading...")}</div>;
 }

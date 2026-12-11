@@ -20,9 +20,7 @@ export default function BillChargeBreakdown({
         <summary>{t("How this bill was calculated")}</summary>
 
         <p>
-          This historical bill was created
-          before tariff-based billing was
-          introduced.
+          {t("This historical bill was created before tariff-based billing was introduced.")}
         </p>
 
         <strong>
@@ -56,7 +54,7 @@ export default function BillChargeBreakdown({
       <summary>{t("How this bill was calculated")}</summary>
 
       <div className="bill-charge-row">
-        <span>Meter ID</span>
+        <span>{t("Meter ID")}</span>
 
         <strong>
           {bill.meterId ?? "—"}
@@ -64,7 +62,7 @@ export default function BillChargeBreakdown({
       </div>
 
       <div className="bill-charge-row">
-        <span>Total consumption</span>
+        <span>{t("Total consumption")}</span>
 
         <strong>
           {(bill.units ?? 0).toFixed(2)}
@@ -97,7 +95,7 @@ export default function BillChargeBreakdown({
 
       <div className="bill-charge-row bill-total">
 
-        <strong>Total bill amount</strong>
+        <strong>{t("Total bill amount")}</strong>
 
         <strong>
           {formatMoney(bill.amount)}

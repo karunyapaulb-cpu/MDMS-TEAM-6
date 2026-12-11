@@ -1,3 +1,4 @@
+import { useTranslation } from "react-i18next";
 import { useState } from "react";
 
 import type {
@@ -28,6 +29,7 @@ export default function SettingsEditor<T>({
   save,
   children,
 }: Props<T>) {
+  const { t } = useTranslation();
 
   const [values, setValues] =
     useState<T>(initialValues);
@@ -91,11 +93,11 @@ const [savedValues, setSavedValues] =
     >
 
       {message && (
-        <p role="status">{message}</p>
+        <p role="status">{t(message)}</p>
       )}
 
       {error && (
-        <p role="alert">{error}</p>
+        <p role="alert">{t(error)}</p>
       )}
 
       <fieldset disabled={saving}>
@@ -113,7 +115,7 @@ const [savedValues, setSavedValues] =
               setMessage("");
             }}
           >
-            Reset
+            {t("Reset")}
           </button>
 
           <button
@@ -121,8 +123,8 @@ const [savedValues, setSavedValues] =
             disabled={saving}
           >
             {saving
-              ? "Saving..."
-              : "Save Settings"}
+              ? t("Saving...")
+              : t("Save Settings")}
           </button>
 
         </div>

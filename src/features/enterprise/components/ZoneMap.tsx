@@ -1,3 +1,4 @@
+import { useTranslation } from "react-i18next";
 import ErrorState from "../../../shared/components/ErrorState";
 import { POLLING_INTERVAL } from "../../../shared/constants/appConstants";
 import { useCallback, useState } from "react";
@@ -29,6 +30,7 @@ const center = {
 };
 
 export default function ZoneMap() {
+  const { t } = useTranslation();
   const [selected, setSelected] = useState<ZoneMapData | null>(null);
 
   const zones = useApi(
@@ -42,11 +44,11 @@ export default function ZoneMap() {
     googleMapsApiKey: key,
   });
 
-  if (!key) return <p>Google Maps API key is missing.</p>;
+  if (!key) return <p>{t("Google Maps API key is missing.")}</p>;
 
-  if (loadError) return <p>Unable to load Google Maps.</p>;
+  if (loadError) return <p>{t("Unable to load Google Maps.")}</p>;
 
-  if (!isLoaded || zones.loading) return <p>Loading map...</p>;
+  if (!isLoaded || zones.loading) return <p>{t("Loading map...")}</p>;
 
   if (zones.error && !zones.data) return <ErrorState message={zones.error} onRetry={zones.refetch} />;
 
@@ -82,11 +84,11 @@ export default function ZoneMap() {
           <div style={{ color: "#111" }}>
             <h3>{selected.name}</h3>
 
-            <p>Users: {selected.totalUsers}</p>
+            <p>{t("Users:")}{" "}{selected.totalUsers}</p>
 
-            <p>Consumption: {selected.consumption.toFixed(2)} kWh</p>
+            <p>{t("Consumption:")}{" "}{selected.consumption.toFixed(2)} kWh</p>
 
-            <p>Critical Alerts: {selected.criticalAlerts}</p>
+            <p>{t("Critical Alerts:")}{" "}{selected.criticalAlerts}</p>
           </div>
         </InfoWindow>
       )}

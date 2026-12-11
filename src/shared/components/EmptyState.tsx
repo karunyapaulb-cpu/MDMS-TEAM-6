@@ -1,7 +1,9 @@
+import { useTranslation } from "react-i18next";
 export default function EmptyState({
   message = "No records found",
 }: {
   message?: string;
 }) {
-  return <div className="empty-state">{message}</div>;
+  const { t } = useTranslation();
+  return <div className="empty-state">{t(message)}</div>;
 }

@@ -245,8 +245,13 @@ export default function DataTable<T>({
           {rowCountLabel && (
             <span className="pagination-count">
               {rows.length > 0
-                ? `Showing ${(page - 1) * pageSize + 1}–${(page - 1) * pageSize + rows.length} of ${total ?? rows.length} ${rowCountLabel}`
-                : `0 ${rowCountLabel}`}
+                ? t("Showing {{first}}–{{last}} of {{total}} {{records}}", {
+                  first: (page - 1) * pageSize + 1,
+                  last: (page - 1) * pageSize + rows.length,
+                  total: total ?? rows.length,
+                  records: t(rowCountLabel),
+                })
+                : t("{{count}} {{records}}", { count: 0, records: t(rowCountLabel) })}
             </span>
           )}
           <button

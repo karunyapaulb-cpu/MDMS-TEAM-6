@@ -1,5 +1,6 @@
 import i18n from "i18next";
 import { initReactI18next } from "react-i18next";
+import additional from "./i18nAdditional";
 
 const kn = {
   "Notifications": "ಅಧಿಸೂಚನೆಗಳು",
@@ -447,10 +448,18 @@ const hi = {
 
 const savedLanguage = localStorage.getItem("mdms-language");
 
+i18n.on("languageChanged", (language) => {
+  document.documentElement.lang = language;
+});
+
 void i18n.use(initReactI18next).init({
   lng: savedLanguage === "kn" || savedLanguage === "hi" ? savedLanguage : "en",
   fallbackLng: "en",
-  resources: { en: { translation: {} }, kn: { translation: kn }, hi: { translation: hi } },
+  resources: {
+    en: { translation: {} },
+    kn: { translation: { ...kn, ...additional.kn } },
+    hi: { translation: { ...hi, ...additional.hi } },
+  },
   keySeparator: false,
   nsSeparator: false,
   interpolation: { escapeValue: false },

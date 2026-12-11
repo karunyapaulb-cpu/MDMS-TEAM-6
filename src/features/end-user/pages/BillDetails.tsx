@@ -1,3 +1,4 @@
+import { useTranslation } from "react-i18next";
 import ErrorState from "../../../shared/components/ErrorState";
 import useFormatters from "../../../shared/hooks/useFormatters";
 import { lazy, Suspense, useCallback, useState } from "react";
@@ -16,12 +17,12 @@ import { getBillPayment } from "../services/paymentService";
 
 import downloadReceipt from "../utils/downloadReceipt";
 import useApi from "../../../shared/hooks/useApi";
-import generatePdf from "../../../shared/utils/generatePdf";
 import apiError from "../../../shared/utils/apiError";
 
 const PaymentModal = lazy(() => import("../components/PaymentModal"));
 
 export default function BillDetails() {
+  const { t } = useTranslation();
   const { money, calendarDate, month } = useFormatters();
   const { billId } = useParams();
 
@@ -29,6 +30,7 @@ export default function BillDetails() {
   const [paymentOpen, setPaymentOpen] = useState(false);
 
   const [receiptLoading, setReceiptLoading] = useState(false);
+  const [billDownloading, setBillDownloading] = useState(false);
   const [downloadError, setDownloadError] = useState("");
 
   const { data, loading, error, refetch } = useApi(
@@ -48,7 +50,7 @@ export default function BillDetails() {
   }
 
   if (!data?.bill) {
-    return <p>Bill not found.</p>;
+    return <p>{t("Bill not found.")}</p>;
   }
 
   const bill = data.bill;
@@ -60,57 +62,17 @@ export default function BillDetails() {
 
   // DOWNLOAD BILL PDF
 
-  function downloadBill() {
+  async function downloadBill() {
+    setBillDownloading(true);
     setDownloadError("");
 
     try {
-      const details = [
-        `Bill ID: ${bill.id}`,
-        `Billing Month: ${bill.month.slice(0, 7)}`,
-        `Due Date: ${bill.dueDate.slice(0, 10)}`,
-        `Status: ${bill.status}`,
-      ];
-
-      if (bill.generatedAt) {
-        details.push(
-          `Meter ID: ${bill.meterId ?? "-"}`,
-
-          `Total Consumption: ${(bill.units ?? 0).toFixed(2)} kWh`,
-
-          `Energy Charge: INR ${(bill.energyCharge ?? 0).toFixed(2)}`,
-
-          `Fixed Charge: INR ${(bill.fixedCharge ?? 0).toFixed(2)}`,
-
-          `Electricity Tax: INR ${(bill.tax ?? 0).toFixed(2)}`,
-
-          `Late Fee: INR ${(bill.lateFee ?? 0).toFixed(2)}`,
-        );
-      }
-
-      details.push(`Total Amount: INR ${bill.amount.toFixed(2)}`);
-
-      generatePdf(
-        "Electricity Bill",
-
-        ["Date", "Reading", "Consumption (kWh)", "Cost (INR)"],
-
-        [
-          ...days.map((day) => [
-            day.date.slice(0, 10),
-            day.reading.toFixed(2),
-            day.consumption.toFixed(2),
-            day.cost.toFixed(2),
-          ]),
-
-          ["TOTAL", "", dailyUnits.toFixed(2), dailyTotal.toFixed(2)],
-        ],
-
-        `bill-${bill.id}.pdf`,
-
-        details,
-      );
+      const { default: downloadBillPdf } = await import("../utils/downloadBillPdf");
+      await downloadBillPdf(bill, days);
     } catch (err) {
       setDownloadError(apiError(err));
+    } finally {
+      setBillDownloading(false);
     }
   }
   async function downloadPaymentReceipt() {
@@ -145,7 +107,7 @@ export default function BillDetails() {
 
         <StatCard label="Due date" value={calendarDate(bill.dueDate)} />
 
-        <StatCard label="Status" value={bill.status} />
+        <StatCard label="Status" value={t(bill.status)} />
       </div>
 
       {/* PHASE 3 CHARGE BREAKDOWN */}
@@ -154,7 +116,7 @@ export default function BillDetails() {
 
       {/* DAILY CONSUMPTION TABLE */}
 
-      <h3>Daily consumption breakdown</h3>
+      <h3>{t("Daily consumption breakdown")}</h3>
 
       <DataTable
         rows={days}
@@ -162,7 +124,7 @@ export default function BillDetails() {
         columns={[
           {
             header: "Date",
-            render: (day) => day.date.slice(0, 10),
+            render: (day) => calendarDate(day.date),
           },
           {
             header: "Reading",
@@ -182,34 +144,34 @@ export default function BillDetails() {
       {/* DAILY TOTALS */}
 
       <div className="bill-daily-total">
-        <strong>Total consumption: {dailyUnits.toFixed(2)} kWh</strong>
+        <strong>{t("Total consumption:")}{" "}{dailyUnits.toFixed(2)} kWh</strong>
 
-        <strong>Total daily cost: {money(dailyTotal)}</strong>
+        <strong>{t("Total daily cost:")}{" "}{money(dailyTotal)}</strong>
       </div>
 
       {/* ERROR MESSAGE */}
 
       {downloadError && (
         <p className="no-print" role="alert">
-          {downloadError}
+          {t(downloadError)}
         </p>
       )}
 
       {/* BILL ACTIONS */}
 
       <div className="tabs no-print">
-        <button type="button" onClick={downloadBill}>
-          Download PDF
+        <button type="button" disabled={billDownloading} onClick={downloadBill}>
+          {billDownloading ? t("Downloading...") : t("Download PDF")}
         </button>
 
         <button type="button" onClick={() => window.print()}>
-          Print
+          {t("Print")}
         </button>
 
         {bill.status === "Paid" ? (
           <>
             <button type="button" disabled>
-              Already paid
+              {t("Already paid")}
             </button>
 
             <button
@@ -217,7 +179,7 @@ export default function BillDetails() {
               disabled={receiptLoading}
               onClick={downloadPaymentReceipt}
             >
-              {receiptLoading ? "Downloading..." : "Download receipt"}
+              {receiptLoading ? t("Downloading...") : t("Download receipt")}
             </button>
           </>
         ) : (
@@ -226,7 +188,7 @@ export default function BillDetails() {
             disabled={bill.status !== "Pending" && bill.status !== "Overdue"}
             onClick={() => setPaymentOpen(true)}
           >
-            Pay now
+            {t("Pay now")}
           </button>
         )}
       </div>

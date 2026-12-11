@@ -1,3 +1,4 @@
+import { useTranslation } from "react-i18next";
 import { useRef, useState } from "react";
 
 import Modal from
@@ -31,6 +32,7 @@ export default function PaymentModal({
   onClose,
   onPaid,
 }: Props) {
+  const { t } = useTranslation();
   const [method, setMethod] =
     useState<PaymentMethod>("UPI");
 
@@ -136,7 +138,7 @@ export default function PaymentModal({
       open={true}
       title={
         completed
-          ? "Payment successful"
+          ? t("Payment successful")
           : "Pay electricity bill"
       }
       onClose={handleClose}
@@ -148,10 +150,10 @@ export default function PaymentModal({
             ✓
           </div>
 
-          <h2>Payment successful</h2>
+          <h2>{t("Payment successful")}</h2>
 
           <p>
-            Your electricity bill has been paid.
+            {t("Your electricity bill has been paid.")}
           </p>
 
           <h2>
@@ -159,7 +161,7 @@ export default function PaymentModal({
           </h2>
 
           <p>
-            <strong>Transaction ID</strong>
+            <strong>{t("Transaction ID")}</strong>
           </p>
 
           <p className="transaction-reference">
@@ -178,40 +180,40 @@ export default function PaymentModal({
               disabled={!payment}
               onClick={handleReceipt}
             >
-              Download receipt
+              {t("Download receipt")}
             </button>
 
             <button
               type="button"
               onClick={handleClose}
             >
-              Done
+              {t("Done")}
             </button>
           </div>
         </div>
       ) : (
         <>
           <div className="payment-summary">
-            <span>Amount payable</span>
+            <span>{t("Amount payable")}</span>
 
             <h2>
               ₹{bill.amount.toFixed(2)}
             </h2>
 
             <p>
-              Billing month:{" "}
+              {t("Billing month:")}{" "}
               {bill.month.slice(0, 7)}
             </p>
 
             {(bill.lateFee ?? 0) > 0 && (
               <small>
-                Includes late fee of ₹
+                {t("Includes late fee of ₹")}
                 {bill.lateFee?.toFixed(2)}
               </small>
             )}
           </div>
 
-          <h3>Select payment method</h3>
+          <h3>{t("Select payment method")}</h3>
 
           <div className="payment-methods">
             {(
@@ -242,14 +244,13 @@ export default function PaymentModal({
                   }
                 />
 
-                <span>{option}</span>
+                <span>{t(option)}</span>
               </label>
             ))}
           </div>
 
           <div className="payment-demo-notice">
-            This is a simulated payment.
-            No real money will be deducted.
+            {t("This is a simulated payment. No real money will be deducted.")}
           </div>
 
           {error && (
@@ -257,7 +258,7 @@ export default function PaymentModal({
               className="payment-error"
               role="alert"
             >
-              {error}
+              {t(error)}
             </p>
           )}
 
@@ -267,7 +268,7 @@ export default function PaymentModal({
               disabled={processing}
               onClick={handleClose}
             >
-              Cancel
+              {t("Cancel")}
             </button>
 
             <button
@@ -276,8 +277,8 @@ export default function PaymentModal({
               onClick={handlePayment}
             >
               {processing
-                ? "Processing payment..."
-                : `Pay ₹${bill.amount.toFixed(2)}`}
+                ? t("Processing payment...")
+                : t("Pay {{amount}}", { amount: `₹${bill.amount.toFixed(2)}` })}
             </button>
           </div>
         </>

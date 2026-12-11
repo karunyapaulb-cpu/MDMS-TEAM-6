@@ -1,3 +1,4 @@
+import { useTranslation } from "react-i18next";
 import ErrorState from "../../../shared/components/ErrorState";
 import { POLLING_INTERVAL } from "../../../shared/constants/appConstants";
 import { useCallback, useState } from "react";
@@ -21,6 +22,7 @@ import { getZoneDashboard } from "../services/zoneService";
 import "./dashboard.css";
 
 export default function Dashboard() {
+  const { t } = useTranslation();
   const { user } = useAuth();
 
   const zoneId = user!.zoneId!;
@@ -42,7 +44,7 @@ export default function Dashboard() {
 
   return (
     <div className="zone-dashboard single-view-dashboard">
-      <PageHeader title="Zone dashboard" subtitle={`Zone: ${data.zone}`} />
+      <PageHeader title="Zone dashboard" subtitle={t("Zone: {{zone}}", { zone: data.zone })} />
 
       {summary.error && <ErrorState message={summary.error} onRetry={summary.refetch} stale />}
       <div className="stats-grid responsive-stat-grid">
@@ -55,7 +57,7 @@ export default function Dashboard() {
         <StatCard
           label="Average usage"
           value={`${data.averageUsage} kWh`}
-          hint={`${data.usageChange}% change from previous period`}
+          hint={t("{{change}}% change from previous period", { change: data.usageChange })}
           icon={<Activity size={16} aria-hidden="true" />}
         />
 
@@ -84,8 +86,8 @@ export default function Dashboard() {
       </ChartCard>
 
       <div className="quick-actions">
-        <Link to="/zone/meters?add=true">Add meter</Link>
-        <Link to="/zone/reports">Generate report</Link>
+        <Link to="/zone/meters?add=true">{t("Add meter")}</Link>
+        <Link to="/zone/reports">{t("Generate report")}</Link>
       </div>
     </div>
   );

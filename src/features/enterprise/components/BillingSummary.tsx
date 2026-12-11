@@ -1,3 +1,4 @@
+import { useTranslation } from "react-i18next";
 import ErrorState from "../../../shared/components/ErrorState";
 import useFormatters from "../../../shared/hooks/useFormatters";
 import { POLLING_INTERVAL } from "../../../shared/constants/appConstants";
@@ -20,6 +21,7 @@ interface BillingSummaryData {
 }
 
 export default function BillingSummary() {
+  const { t } = useTranslation();
   const { money } = useFormatters();
   const summary = useApi(
     useCallback(() => API.get<BillingSummaryData>("/billing/summary"), []),
@@ -40,7 +42,7 @@ export default function BillingSummary() {
 
   return (
     <section>
-      <h3>Billing overview</h3>
+      <h3>{t("Billing overview")}</h3>
 
       {summary.error && <ErrorState message={summary.error} onRetry={summary.refetch} stale />}
       <div className="stats-grid responsive-stat-grid">

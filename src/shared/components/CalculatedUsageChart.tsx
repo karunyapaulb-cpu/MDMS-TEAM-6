@@ -1,3 +1,4 @@
+import { useTranslation } from "react-i18next";
 import ErrorState from "./ErrorState";
 import EmptyState from "./EmptyState";
 import { POLLING_INTERVAL } from "../constants/appConstants";
@@ -16,6 +17,7 @@ import {
 import useApi from "../hooks/useApi";
 
 import usePolling from "../hooks/usePolling";
+import { getLocale } from "../utils/formatters";
 
 import Skeleton from "./Skeleton";
 
@@ -33,6 +35,9 @@ interface Props {
   color?: string;
 }
 
+const weekdays = ["Sun", "Mon", "Tue", "Wed", "Thu", "Fri", "Sat"];
+const months = ["Jan", "Feb", "Mar", "Apr", "May", "Jun", "Jul", "Aug", "Sep", "Oct", "Nov", "Dec"];
+
 function CalculatedUsageChart({
   range,
   zoneId,
@@ -42,6 +47,8 @@ function CalculatedUsageChart({
   height = 300,
   color = "var(--chart-violet)",
 }: Props) {
+  const { t, i18n } = useTranslation();
+  const locale = getLocale(i18n.language);
   const fillId = useId();
   const usage = useApi(
     useCallback(
@@ -77,16 +84,31 @@ function CalculatedUsageChart({
     return <ErrorState message={usage.error} onRetry={usage.refetch} />;
   }
 
+  function formatLabel(label: string) {
+    const week = /^Week (\d+)$/.exec(label);
+    if (week) return t("Week {{number}}", { number: week[1] });
+
+    const weekday = weekdays.indexOf(label);
+    if (weekday >= 0) {
+      return new Intl.DateTimeFormat(locale, { weekday: "short", timeZone: "UTC" })
+        .format(Date.UTC(2024, 0, 7 + weekday));
+    }
+
+    const month = months.indexOf(label);
+    return month < 0 ? label : new Intl.DateTimeFormat(locale, { month: "short", timeZone: "UTC" })
+      .format(Date.UTC(2024, month, 1));
+  }
+
   return (
     <>
       <div className="live-chart-header">
         <span className="live-indicator">
           <span className="live-dot" />
-          Auto-refresh
+          {t("Auto-refresh")}
         </span>
 
         {usage.refreshing && (
-          <small>Updating...</small>
+          <small>{t("Updating...")}</small>
         )}
       </div>
 
@@ -110,21 +132,22 @@ function CalculatedUsageChart({
             strokeDasharray="3 3"
           />
 
-          <XAxis dataKey="label" />
+          <XAxis dataKey="label" tickFormatter={formatLabel} />
 
           <YAxis unit=" kWh" width={76} />
 
           <Tooltip
+            labelFormatter={(label) => formatLabel(String(label))}
             formatter={(value) => [
-              `${Number(value ?? 0).toFixed(2)} kWh`,
-              "Consumption",
+              `${Number(value ?? 0).toLocaleString(locale, { minimumFractionDigits: 2, maximumFractionDigits: 2 })} kWh`,
+              t("Consumption"),
             ]}
           />
 
           <Area
             type="monotone"
             dataKey="value"
-            name="Consumption"
+            name={t("Consumption")}
             stroke={color}
             strokeWidth={2.5}
             fill={`url(#${fillId})`}

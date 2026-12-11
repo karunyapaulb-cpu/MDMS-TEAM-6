@@ -1,3 +1,4 @@
+import { useTranslation } from "react-i18next";
 import ErrorState from "../components/ErrorState";
 import { useCallback, useState } from "react";
 
@@ -18,6 +19,7 @@ import { getProfile } from "../../services/profileService";
 type Tab = "details" | "password" | "notifications";
 
 export default function Profile() {
+  const { t } = useTranslation();
   const [tab, setTab] = useState<Tab>("details");
 
   const profile = useApi(useCallback(() => getProfile(), []));
@@ -37,7 +39,7 @@ export default function Profile() {
           className={tab === "details" ? "active" : ""}
           onClick={() => setTab("details")}
         >
-          Personal Details
+          {t("Personal Details")}
         </button>
 
         <button
@@ -45,7 +47,7 @@ export default function Profile() {
           className={tab === "password" ? "active" : ""}
           onClick={() => setTab("password")}
         >
-          Change Password
+          {t("Change Password")}
         </button>
 
         <button
@@ -56,7 +58,7 @@ export default function Profile() {
             setTab("notifications");
           }}
         >
-          Notifications
+          {t("Notifications")}
         </button>
       </div>
 

@@ -1,3 +1,4 @@
+import { useTranslation } from "react-i18next";
 import SettingsEditor from "../SettingsEditor";
 
 import {
@@ -15,6 +16,7 @@ interface Props {
 export default function NotificationPreferences({
   profile,
 }: Props) {
+  const { t } = useTranslation();
 
   return (
     <SettingsEditor
@@ -29,11 +31,11 @@ export default function NotificationPreferences({
 
         <div className="settings-section">
 
-          <h3>Notification Preferences</h3>
+          <h3>{t("Notification Preferences")}</h3>
 
           <label className="setting-toggle">
 
-            Email Notifications
+            {t("Email Notifications")}
 
             <input
               type="checkbox"
@@ -50,7 +52,7 @@ export default function NotificationPreferences({
 
           <label className="setting-toggle">
 
-            SMS Notifications
+            {t("SMS Notifications")}
 
             <input
               type="checkbox"

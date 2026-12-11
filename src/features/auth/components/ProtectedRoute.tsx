@@ -1,3 +1,4 @@
+import { useTranslation } from "react-i18next";
 import {
   Navigate,
   Outlet,
@@ -7,12 +8,13 @@ import {
 import useAuth from "../hooks/useAuth";
 
 export default function ProtectedRoute() {
+  const { t } = useTranslation();
   const { user, loading } = useAuth();
 
   const location = useLocation();
 
   if (loading) {
-    return <div>Loading session...</div>;
+    return <div>{t("Loading session...")}</div>;
   }
 
   if (!user) {

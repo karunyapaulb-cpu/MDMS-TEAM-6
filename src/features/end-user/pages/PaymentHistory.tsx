@@ -1,3 +1,4 @@
+import { useTranslation } from "react-i18next";
 import useFormatters from "../../../shared/hooks/useFormatters";
 import {
   useCallback,
@@ -33,6 +34,7 @@ import type {
 } from "../../../shared/types/models";
 
 export default function PaymentHistory() {
+  const { t } = useTranslation();
   const { dateTime } = useFormatters();
   const [page, setPage] =
     useState(1);
@@ -74,7 +76,7 @@ export default function PaymentHistory() {
 
       <div className="filter-bar responsive-toolbar">
         <label>
-          Payment status
+          {t("Payment status")}
 
           <select
             value={status}
@@ -84,15 +86,15 @@ export default function PaymentHistory() {
             }}
           >
             <option value="">
-              All transactions
+              {t("All transactions")}
             </option>
 
             <option value="Success">
-              Successful
+              {t("Successful")}
             </option>
 
             <option value="Failed">
-              Failed
+              {t("Failed")}
             </option>
           </select>
         </label>
@@ -141,7 +143,7 @@ export default function PaymentHistory() {
               <Link
                 to={`/user/bills/${payment.billId}`}
               >
-                Bill #{payment.billId}
+                {t("Bill #")}{payment.billId}
               </Link>
             ),
           },
@@ -185,7 +187,7 @@ export default function PaymentHistory() {
                   handleReceipt(payment)
                 }
               >
-                Download
+                {t("Download")}
               </button>
             ),
           },

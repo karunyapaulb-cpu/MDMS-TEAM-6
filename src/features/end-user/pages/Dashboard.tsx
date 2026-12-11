@@ -1,3 +1,4 @@
+import { useTranslation } from "react-i18next";
 import ErrorState from "../../../shared/components/ErrorState";
 import { POLLING_INTERVAL } from "../../../shared/constants/appConstants";
 import useFormatters from "../../../shared/hooks/useFormatters";
@@ -19,6 +20,7 @@ import useApi from "../../../shared/hooks/useApi";
 import { getUserDashboard } from "../services/userService";
 
 export default function Dashboard() {
+  const { t } = useTranslation();
   const { money, date, dateTime, calendarDate, number } = useFormatters();
   const { user } = useAuth();
 
@@ -53,7 +55,7 @@ export default function Dashboard() {
   if (summary.error && !summary.data) return <ErrorState message={summary.error} onRetry={summary.refetch} />;
 
   if (!summary.data) {
-    return <p>No dashboard data.</p>;
+    return <p>{t("No dashboard data.")}</p>;
   }
 
   const data = summary.data;
@@ -65,27 +67,27 @@ export default function Dashboard() {
       {summary.error && <ErrorState message={summary.error} onRetry={summary.refetch} stale />}
       <section className="welcome-banner">
         <div>
-          <h1>Welcome, {data.name}</h1>
+          <h1>{t("Welcome, {{name}}", { name: data.name })}</h1>
 
           <p>{date(new Date())}</p>
 
-          <p>Zone: {data.zone}</p>
+          <p>{t("Zone: {{zone}}", { zone: data.zone })}</p>
         </div>
 
         <div>
-          <p>Meter: {data.meterNumber}</p>
+          <p>{t("Meter: {{meter}}", { meter: data.meterNumber })}</p>
 
           <div className="last-synced">
   <span className="live-indicator">
     <span className="live-dot" />
-    Auto-refresh
+    {t("Auto-refresh")}
   </span>
 
   <small>
-    Last synced:{" "}
+    {t("Last synced:")}{" "}
     {data.lastSynced
       ? dateTime(data.lastSynced)
-      : "No readings available"}
+      : t("No readings available")}
   </small>
 </div>
         </div>
@@ -104,7 +106,7 @@ export default function Dashboard() {
           label="Latest monthly bill"
           icon={<Receipt size={16} aria-hidden="true" />}
           value={money(data.monthlyBill)}
-          hint={`Due: ${data.dueDate ? calendarDate(data.dueDate) : "—"}`}
+          hint={t("Due: {{date}}", { date: data.dueDate ? calendarDate(data.dueDate) : "—" })}
         />
 
         <StatCard
@@ -117,7 +119,7 @@ export default function Dashboard() {
           label="Last payment"
           icon={<CircleCheck size={16} aria-hidden="true" />}
           value={money(data.lastPayment)}
-          hint={`Paid on: ${data.paidOn ? date(data.paidOn) : "—"}`}
+          hint={t("Paid on: {{date}}", { date: data.paidOn ? date(data.paidOn) : "—" })}
         />
       </div>
 
@@ -135,14 +137,14 @@ export default function Dashboard() {
 
       {/* Quick actions */}
 
-      <nav className="quick-actions" aria-label="Quick actions">
-        <Link to="/user/bills?status=Pending">Pay bill</Link>
+      <nav className="quick-actions" aria-label={t("Quick actions")}>
+        <Link to="/user/bills?status=Pending">{t("Pay bill")}</Link>
 
-        <Link to="/user/bills">View bill history</Link>
+        <Link to="/user/bills">{t("View bill history")}</Link>
 
-        <Link to="/user/meter-data">View detailed usage</Link>
+        <Link to="/user/meter-data">{t("View detailed usage")}</Link>
 
-        <Link to="/user/alerts">Manage notifications</Link>
+        <Link to="/user/alerts">{t("Manage notifications")}</Link>
       </nav>
     </div>
   );

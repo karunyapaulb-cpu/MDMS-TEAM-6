@@ -1,3 +1,4 @@
+import { useTranslation } from "react-i18next";
 import { useState } from "react";
 
 import type { FormEvent } from "react";
@@ -13,6 +14,7 @@ import {
 } from "../../../services/profileService";
 
 export default function ChangePassword() {
+  const { t } = useTranslation();
 
   const { logout } = useAuth();
 
@@ -95,13 +97,13 @@ export default function ChangePassword() {
 
         <div className="settings-section">
 
-          <h3>Change Password</h3>
+          <h3>{t("Change Password")}</h3>
 
           {error && (
-            <p role="alert">{error}</p>
+            <p role="alert">{t(error)}</p>
           )}
 
-          <label>Current Password</label>
+          <label>{t("Current Password")}</label>
 
           <input
             type="password"
@@ -115,7 +117,7 @@ export default function ChangePassword() {
             }
           />
 
-          <label>New Password</label>
+          <label>{t("New Password")}</label>
 
           <input
             type="password"
@@ -131,7 +133,7 @@ export default function ChangePassword() {
             }
           />
 
-          <label>Confirm New Password</label>
+          <label>{t("Confirm New Password")}</label>
 
           <input
             type="password"
@@ -147,8 +149,7 @@ export default function ChangePassword() {
           />
 
           <small>
-            You will be logged out after
-            changing your password.
+            {t("You will be logged out after changing your password.")}
           </small>
 
           <button
@@ -156,8 +157,8 @@ export default function ChangePassword() {
             disabled={saving}
           >
             {saving
-              ? "Updating..."
-              : "Change Password"}
+              ? t("Updating...")
+              : t("Change Password")}
           </button>
 
         </div>

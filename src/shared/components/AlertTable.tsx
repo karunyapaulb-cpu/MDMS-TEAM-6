@@ -1,3 +1,4 @@
+import { useTranslation } from "react-i18next";
 import useFormatters from "../hooks/useFormatters";
 import { useCallback, useState } from "react";
 
@@ -23,6 +24,7 @@ export default function AlertTable({
   zoneId?: number;
   enterprise?: boolean;
 }) {
+  const { t } = useTranslation();
   const { dateTime } = useFormatters();
   const { user } = useAuth();
 
@@ -135,7 +137,7 @@ export default function AlertTable({
                 })
               }
             >
-              Acknowledge
+              {t("Acknowledge")}
             </button>
           );
         }
@@ -153,7 +155,7 @@ export default function AlertTable({
                 })
               }
             >
-              Resolve
+              {t("Resolve")}
             </button>
           );
         }
@@ -172,10 +174,10 @@ export default function AlertTable({
           <span className="live-dot" />
 
           {selectedAlert
-            ? "Live updates paused"
+            ? t("Live updates paused")
             : refreshing
-              ? "Updating..."
-              : "Live updates"}
+              ? t("Updating...")
+              : t("Live updates")}
         </span>
       </div>
 

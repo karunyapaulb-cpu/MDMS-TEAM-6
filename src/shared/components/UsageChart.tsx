@@ -36,7 +36,7 @@ function UsageChart({
   const fillId = useId();
 
   if (!data.length) {
-    return <p>No chart data available.</p>;
+    return <p>{t("No chart data available.")}</p>;
   }
 
   return (

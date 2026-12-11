@@ -194,7 +194,7 @@ export default function NotificationBell() {
                   >
                     <strong>{t(item.type)}</strong>
 
-                    <p>{item.message}</p>
+                    <p>{t(item.message)}</p>
 
                     <div className="notification-meta">
                       <time dateTime={item.timestamp}>

@@ -26,7 +26,7 @@ export default function Select({ label, options, error, id, ...props }: Props) {
         ))}
       </select>
 
-      {error && <small id={errorId} className="error" role="alert">{error}</small>}
+      {error && <small id={errorId} className="error" role="alert">{t(error)}</small>}
     </div>
   );
 }

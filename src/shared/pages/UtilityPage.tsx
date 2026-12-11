@@ -1,3 +1,4 @@
+import { useTranslation } from "react-i18next";
 import { Link, useNavigate } from "react-router-dom";
 
 interface Props {
@@ -6,6 +7,7 @@ interface Props {
 }
 
 export default function UtilityPage({ code, title }: Props) {
+  const { t } = useTranslation();
   const navigate = useNavigate();
 
   const descriptions: Record<string, string> = {
@@ -20,13 +22,13 @@ export default function UtilityPage({ code, title }: Props) {
       <section className="auth-card" style={{ textAlign: "center" }}>
         <h1 style={{ fontSize: "70px", margin: 0 }}>{code}</h1>
 
-        <h2>{title}</h2>
+        <h2>{t(title)}</h2>
 
-        <p>{descriptions[code]}</p>
+        <p>{t(descriptions[code])}</p>
 
-        <button onClick={() => navigate(-1)}>Go back</button>
+        <button onClick={() => navigate(-1)}>{t("Go back")}</button>
 
-        <Link to="/login">Return to Login</Link>
+        <Link to="/login">{t("Return to Login")}</Link>
       </section>
     </div>
   );

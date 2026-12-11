@@ -1,3 +1,4 @@
+import { useTranslation } from "react-i18next";
 import useFormatters from "../../../shared/hooks/useFormatters";
 import { useCallback, useState } from "react";
 import { Link } from "react-router-dom";
@@ -12,6 +13,7 @@ import { getBills } from "../services/billService";
 import type { Bill } from "../types/bill";
 
 export default function Bills() {
+  const { t } = useTranslation();
   const { money, calendarDate, month } = useFormatters();
   const [status, setStatus] = useState("");
   const [page, setPage] = useState(1);
@@ -30,22 +32,22 @@ export default function Bills() {
         subtitle="View your electricity billing history"
         actions={
           <select
-            aria-label="Bill status"
+            aria-label={t("Bill status")}
             value={status}
             onChange={(e) => {
               setStatus(e.target.value);
               setPage(1);
             }}
           >
-            <option value="">All statuses</option>
-            <option>Paid</option>
-            <option>Pending</option>
-            <option>Overdue</option>
+            <option value="">{t("All statuses")}</option>
+            <option value="Paid">{t("Paid")}</option>
+            <option value="Pending">{t("Pending")}</option>
+            <option value="Overdue">{t("Overdue")}</option>
           </select>
         }
       />
       <div className="payment-history-link">
-        <Link to="/user/payment-history">View payment history</Link>
+        <Link to="/user/payment-history">{t("View payment history")}</Link>
       </div>
       <DataTable
           rows={bills}
@@ -78,12 +80,12 @@ export default function Bills() {
           ]}
           actions={(bill) => (
             <Link to={`/user/bills/${bill.id}`}>
-              {bill.status === "Paid" ? "View" : "View / Pay"}
+              {bill.status === "Paid" ? t("View") : t("View / Pay")}
             </Link>
           )}
       />
 
-      <p>All bills are generated on the 1st of every month.</p>
+      <p>{t("All bills are generated on the 1st of every month.")}</p>
     </>
   );
 }

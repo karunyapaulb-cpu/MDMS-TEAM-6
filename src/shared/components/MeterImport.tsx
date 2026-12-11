@@ -1,3 +1,4 @@
+import { useTranslation } from "react-i18next";
 import { useState } from "react";
 import Papa from "papaparse";
 
@@ -25,6 +26,7 @@ export default function MeterImport({
   onClose,
   onImported,
 }: Props) {
+  const { t } = useTranslation();
   const [rows, setRows] =
     useState<MeterImportRow[]>([]);
 
@@ -176,33 +178,34 @@ export default function MeterImport({
       />
 
       <p>
-        Required headers: meterNumber,
-        ownerEmail, address, tariffCategory
+        {t("Required headers: meterNumber, ownerEmail, address, tariffCategory")}
       </p>
 
       {error && (
-        <p role="alert">{error}</p>
+        <p role="alert">{t(error)}</p>
       )}
 
-      {loading && <p>Processing...</p>}
+      {loading && <p>{t("Processing...")}</p>}
 
       {preview.length > 0 && (
         <>
           <p>
-            Total: {preview.length} |
-            Valid: {preview.length - invalidCount} |
-            Invalid: {invalidCount}
+            {t("Total: {{total}} · Valid: {{valid}} · Invalid: {{invalid}}", {
+              total: preview.length,
+              valid: preview.length - invalidCount,
+              invalid: invalidCount,
+            })}
           </p>
 
-          <div className="table-scroll" role="region" aria-label="Meter import preview" tabIndex={0}>
+          <div className="table-scroll" role="region" aria-label={t("Meter import preview")} tabIndex={0}>
             <table>
               <thead>
                 <tr>
-                  <th>Row</th>
-                  <th>Meter</th>
-                  <th>Owner</th>
-                  <th>Address</th>
-                  <th>Validation</th>
+                  <th>{t("Row")}</th>
+                  <th>{t("Meter")}</th>
+                  <th>{t("Owner")}</th>
+                  <th>{t("Address")}</th>
+                  <th>{t("Validation")}</th>
                 </tr>
               </thead>
 
@@ -225,7 +228,7 @@ export default function MeterImport({
 
                     <td>
                       {row.errors.length === 0
-                        ? "Valid"
+                        ? t("Valid")
                         : row.errors.join(", ")}
                     </td>
                   </tr>
@@ -243,8 +246,8 @@ export default function MeterImport({
             onClick={confirm}
           >
             {loading
-              ? "Importing..."
-              : "Confirm Import"}
+              ? t("Importing...")
+              : t("Confirm Import")}
           </button>
         </>
       )}

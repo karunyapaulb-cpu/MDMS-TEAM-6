@@ -1,3 +1,4 @@
+import { useTranslation } from "react-i18next";
 import useDialogAccessibility from "../hooks/useDialogAccessibility";
 import apiError from "../utils/apiError";
 import { useState } from "react";
@@ -25,6 +26,7 @@ export default function AlertStatusDialog({
   onClose,
   onSuccess,
 }: Props) {
+  const { t } = useTranslation();
   const [note, setNote] = useState("");
 
   const [saving, setSaving] = useState(false);
@@ -84,13 +86,13 @@ export default function AlertStatusDialog({
           {action} alert
         </h2>
 
-        <p>{message}</p>
+        <p>{t(message)}</p>
 
         <form onSubmit={handleSubmit}>
           <label htmlFor="alert-note">
             {action === "Resolve"
-              ? "Resolution note"
-              : "Acknowledgement note"}
+              ? t("Resolution note")
+              : t("Acknowledgement note")}
           </label>
 
           <textarea
@@ -99,7 +101,7 @@ export default function AlertStatusDialog({
             onChange={(e) =>
               setNote(e.target.value)
             }
-            placeholder="Describe the action taken..."
+            placeholder={t("Describe the action taken...")}
             rows={4}
             maxLength={1000}
             required
@@ -115,7 +117,7 @@ export default function AlertStatusDialog({
               id="alert-note-error"
               role="alert"
             >
-              {error}
+              {t(error)}
             </p>
           )}
 
@@ -126,7 +128,7 @@ export default function AlertStatusDialog({
               disabled={saving}
               onClick={onClose}
             >
-              Cancel
+              {t("Cancel")}
             </button>
 
             <button
@@ -135,7 +137,7 @@ export default function AlertStatusDialog({
               disabled={saving}
             >
               {saving
-                ? "Saving..."
+                ? t("Saving...")
                 : `${action} alert`}
             </button>
           </div>

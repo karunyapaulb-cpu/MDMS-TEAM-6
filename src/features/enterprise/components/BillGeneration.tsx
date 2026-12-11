@@ -1,3 +1,4 @@
+import { useTranslation } from "react-i18next";
 import { useState } from "react";
 
 import {
@@ -26,6 +27,7 @@ function getPreviousMonth() {
 }
 
 export default function BillGeneration() {
+  const { t } = useTranslation();
   const [month, setMonth] = useState(
     getPreviousMonth,
   );
@@ -114,9 +116,7 @@ export default function BillGeneration() {
     <section className="billing-generation">
 
       <p className="billing-description">
-        Generate monthly electricity bills
-        using recorded consumption and
-        the official tariff.
+        {t("Generate monthly electricity bills using recorded consumption and the official tariff.")}
       </p>
 
       <div className="billing-controls">
@@ -124,7 +124,7 @@ export default function BillGeneration() {
         <div className="billing-field">
 
           <label htmlFor="billing-month">
-            Billing month
+            {t("Billing month")}
           </label>
 
           <input
@@ -149,8 +149,8 @@ export default function BillGeneration() {
           onClick={handleGenerate}
         >
           {loading
-            ? "Processing..."
-            : "Generate bills"}
+            ? t("Processing...")
+            : t("Generate bills")}
         </button>
 
         <button
@@ -158,7 +158,7 @@ export default function BillGeneration() {
           disabled={loading}
           onClick={handleOverdue}
         >
-          Process overdue bills
+          {t("Process overdue bills")}
         </button>
 
       </div>
@@ -168,7 +168,7 @@ export default function BillGeneration() {
           className="billing-error"
           role="alert"
         >
-          {error}
+          {t(error)}
         </p>
       )}
 
@@ -177,7 +177,7 @@ export default function BillGeneration() {
           className="billing-success"
           role="status"
         >
-          {message}
+          {t(message)}
         </p>
       )}
 
@@ -185,21 +185,21 @@ export default function BillGeneration() {
         <div className="billing-result">
 
           <div>
-            <span>Generated bills</span>
+            <span>{t("Generated bills")}</span>
             <strong>
               {result.generated}
             </strong>
           </div>
 
           <div>
-            <span>Already generated</span>
+            <span>{t("Already generated")}</span>
             <strong>
               {result.skipped}
             </strong>
           </div>
 
           <div>
-            <span>Total billed amount</span>
+            <span>{t("Total billed amount")}</span>
             <strong>
               {new Intl.NumberFormat(
                 "en-IN",

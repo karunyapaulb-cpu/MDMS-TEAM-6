@@ -48,7 +48,7 @@ export default function PolicyProvider({ children }: { children: ReactNode }) {
 
   const activePolicy = result?.userId === userId ? result?.policy : undefined;
   useEffect(() => {
-    if (!activePolicy) return;
+    if (!activePolicy || localStorage.getItem("mdms-language")) return;
 
     const language = getLocale(activePolicy.language).split("-")[0];
     if (i18n.language !== language && i18n.hasResourceBundle(language, "translation")) {

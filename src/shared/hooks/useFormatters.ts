@@ -1,4 +1,5 @@
 import { useMemo } from "react";
+import { useTranslation } from "react-i18next";
 
 import usePolicy from "./usePolicy";
 
@@ -12,20 +13,23 @@ import {
 
 export default function useFormatters() {
   const { policy } = usePolicy();
+  const { i18n } = useTranslation();
+  const language = i18n.resolvedLanguage ?? i18n.language ?? policy.language;
 
-  return useMemo(
-    () => ({
+  return useMemo(() => {
+    const localizedPolicy = { ...policy, language };
+    return {
       money: (value: number) =>
-        formatCurrency(value, policy),
+        formatCurrency(value, localizedPolicy),
 
       date: (value: string | Date) =>
-        formatDate(value, policy),
+        formatDate(value, localizedPolicy),
 
-      calendarDate: (value: string) => formatCalendarDate(value, policy),
-      month: (value: string) => formatCalendarDate(value, policy, true),
+      calendarDate: (value: string) => formatCalendarDate(value, localizedPolicy),
+      month: (value: string) => formatCalendarDate(value, localizedPolicy, true),
 
       dateTime: (value: string | Date) =>
-        formatDateTime(value, policy),
+        formatDateTime(value, localizedPolicy),
 
       number: (
         value: number,
@@ -33,10 +37,9 @@ export default function useFormatters() {
       ) =>
         formatNumber(
           value,
-          policy,
+          localizedPolicy,
           decimals,
         ),
-    }),
-    [policy],
-  );
+    };
+  }, [policy, language]);
 }

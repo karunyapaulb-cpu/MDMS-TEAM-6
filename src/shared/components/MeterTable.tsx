@@ -394,7 +394,7 @@ export default function MeterTable({
             disabled={saving || meters.loading}
             onClick={() => openEdit(meter)}
           >
-            Edit
+            {t("Edit")}
           </button>
 
           <button
@@ -402,7 +402,7 @@ export default function MeterTable({
             disabled={saving || meters.loading}
             onClick={() => changeStatus(meter)}
           >
-            {meter.status === "Active" ? "Deactivate" : "Activate"}
+            {meter.status === "Active" ? t("Deactivate") : t("Activate")}
           </button>
         </div>
       ),
@@ -413,9 +413,9 @@ export default function MeterTable({
     <section>
       {/* Success and error messages */}
 
-      {message && <p role="status">{message}</p>}
+      {message && <p role="status">{t(message)}</p>}
 
-      {error && !formOpen && !confirmation && <p role="alert">{error}</p>}
+      {error && !formOpen && !confirmation && <p role="alert">{t(error)}</p>}
 
 
       {/* Toolbar */}
@@ -428,19 +428,19 @@ export default function MeterTable({
             setSelected([]);
           }}
         >
-          <option value="">All statuses</option>
-          <option value="Active">Active</option>
-          <option value="Deactivated">Deactivated</option>
+          <option value="">{t("All statuses")}</option>
+          <option value="Active">{t("Active")}</option>
+          <option value="Deactivated">{t("Deactivated")}</option>
         </select>
 
         {allowAdd && !enterprise && (
           <>
             <button type="button" disabled={saving} onClick={openAdd}>
-              Add Meter
+              {t("Add Meter")}
             </button>
 
             <button type="button" disabled={saving} onClick={openImport}>
-              Import CSV
+              {t("Import CSV")}
             </button>
 
             <button
@@ -448,7 +448,7 @@ export default function MeterTable({
               disabled={exporting || saving || meters.loading}
               onClick={handleExport}
             >
-              {exporting ? "Exporting..." : "Export CSV"}
+              {exporting ? t("Exporting...") : t("Export CSV")}
             </button>
 
             <button
@@ -495,7 +495,7 @@ export default function MeterTable({
 
       <Modal
         open={formOpen}
-        title={editing ? "Edit Meter" : "Add Meter"}
+        title={editing ? t("Edit Meter") : t("Add Meter")}
         onClose={() => {
           if (!saving) {
             setFormOpen(false);
@@ -610,7 +610,7 @@ export default function MeterTable({
       >
         <p>{confirmation?.message}</p>
 
-        {error && <p role="alert">{error}</p>}
+        {error && <p role="alert">{t(error)}</p>}
 
         <button
           type="button"
@@ -620,11 +620,11 @@ export default function MeterTable({
             setError("");
           }}
         >
-          Cancel
+          {t("Cancel")}
         </button>
 
         <button type="button" disabled={saving} onClick={confirmAction}>
-          {saving ? "Saving..." : "Confirm"}
+          {saving ? t("Saving...") : t("Confirm")}
         </button>
       </Modal>
 

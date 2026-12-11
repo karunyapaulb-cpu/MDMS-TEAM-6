@@ -1,3 +1,4 @@
+import { useTranslation } from "react-i18next";
 import ErrorState from "../../../shared/components/ErrorState";
 import { POLLING_INTERVAL } from "../../../shared/constants/appConstants";
 import useFormatters from "../../../shared/hooks/useFormatters";
@@ -16,6 +17,7 @@ import useApi from "../../../shared/hooks/useApi";
 import { getNotifications } from "../services/userService";
 
 export default function Alerts() {
+  const { t } = useTranslation();
   const { dateTime } = useFormatters();
   const { user } = useAuth();
 
@@ -81,8 +83,8 @@ export default function Alerts() {
           <span className="live-dot" />
 
           {refreshing
-            ? "Updating..."
-            : "Live updates"}
+            ? t("Updating...")
+            : t("Live updates")}
         </span>
       </div>
 
@@ -112,7 +114,7 @@ export default function Alerts() {
           >
             <div className="page-header">
               <strong>
-                {notification.type}
+                {t(notification.type)}
               </strong>
 
               {!notification.isRead && (
@@ -120,7 +122,7 @@ export default function Alerts() {
               )}
             </div>
 
-            <p>{notification.message}</p>
+            <p>{t(notification.message)}</p>
 
             <small>
               {dateTime(notification.timestamp)}

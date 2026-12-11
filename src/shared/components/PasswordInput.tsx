@@ -31,7 +31,7 @@ export default function PasswordInput({
 
       <button type="button" aria-label={t(show ? "Hide password" : "Show password")}
         aria-pressed={show} onClick={() => setShow((visible) => !visible)}>
-        {show ? "Hide" : "Show"}
+        {show ? t("Hide") : t("Show")}
       </button>
     </div>
   );

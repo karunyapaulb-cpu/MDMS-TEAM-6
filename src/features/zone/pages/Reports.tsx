@@ -142,7 +142,7 @@ export default function Reports() {
   if (!user) return <Skeleton />;
 
   if (zoneId == null) {
-    return <p>No zone assigned to this user.</p>;
+    return <p>{t("No zone assigned to this user.")}</p>;
   }
 
   const chartGrouping = grouping === "Hour" && from !== to ? "Day" : grouping;
@@ -159,7 +159,7 @@ export default function Reports() {
               disabled={exporting}
               onClick={() => generateReport("csv")}
             >
-              Export CSV Report
+              {t("Export CSV Report")}
             </button>
 
             <button
@@ -167,7 +167,7 @@ export default function Reports() {
               disabled={exporting}
               onClick={() => generateReport("pdf")}
             >
-              Generate PDF Report
+              {t("Generate PDF Report")}
             </button>
           </>
         }
@@ -175,9 +175,9 @@ export default function Reports() {
 
       {/* Report generation status */}
 
-      {exporting && <p role="status">Generating report...</p>}
+      {exporting && <p role="status">{t("Generating report...")}</p>}
 
-      {error && <p role="alert">{error}</p>}
+      {error && <p role="alert">{t(error)}</p>}
 
       {/* Report filters */}
 

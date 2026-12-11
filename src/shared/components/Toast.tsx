@@ -1,3 +1,4 @@
+import { useTranslation } from "react-i18next";
 import { useEffect } from "react";
 
 interface Props {
@@ -6,6 +7,7 @@ interface Props {
 }
 
 export default function Toast({ message, onClose }: Props) {
+  const { t } = useTranslation();
   useEffect(() => {
     if (!message) return;
 
@@ -18,7 +20,7 @@ export default function Toast({ message, onClose }: Props) {
 
   return (
     <div className="toast" role="status">
-      {message}
+      {t(message)}
       <button onClick={onClose}>×</button>
     </div>
   );

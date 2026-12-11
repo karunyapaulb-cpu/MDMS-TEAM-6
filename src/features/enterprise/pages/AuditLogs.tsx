@@ -1,3 +1,4 @@
+import { useTranslation } from "react-i18next";
 import useDebouncedValue from "../../../shared/hooks/useDebouncedValue";
 import useFormatters from "../../../shared/hooks/useFormatters";
 import { useCallback, useState } from "react";
@@ -12,6 +13,7 @@ import useApi from "../../../shared/hooks/useApi";
 import { getAuditLogs } from "../services/enterpriseService";
 
 export default function AuditLogs() {
+  const { t } = useTranslation();
   const { dateTime } = useFormatters();
   const [user, setUser] = useState("");
   const [status, setStatus] = useState("");
@@ -62,7 +64,7 @@ export default function AuditLogs() {
             setDate("");
           }}
         >
-          Clear filters
+          {t("Clear filters")}
         </button>
       </div>
 

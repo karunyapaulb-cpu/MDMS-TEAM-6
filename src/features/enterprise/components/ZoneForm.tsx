@@ -81,9 +81,9 @@ export default function ZoneForm({
     >
       <fieldset disabled={saving}>
 
-        <h3>Zone Details</h3>
+        <h3>{t("Zone Details")}</h3>
 
-        <label>Zone Name</label>
+        <label>{t("Zone Name")}</label>
 
         <input
           required
@@ -94,7 +94,7 @@ export default function ZoneForm({
           }
         />
 
-        <label>Location</label>
+        <label>{t("Location")}</label>
 
         <input
           required
@@ -105,7 +105,7 @@ export default function ZoneForm({
           }
         />
 
-        <label htmlFor="zone-pincode">PIN code</label>
+        <label htmlFor="zone-pincode">{t("PIN code")}</label>
 
         <input
           required
@@ -135,7 +135,7 @@ export default function ZoneForm({
           <button type="button" onClick={directory.refetch}>{t("Retry lookup")}</button>
         )}
 
-        <label>Description</label>
+        <label>{t("Description")}</label>
 
         <textarea
           maxLength={500}
@@ -150,9 +150,9 @@ export default function ZoneForm({
 
         {!editing && (
           <>
-            <h3>Zone Administrator</h3>
+            <h3>{t("Zone Administrator")}</h3>
 
-            <label>Admin Name</label>
+            <label>{t("Admin Name")}</label>
 
             <input
               required
@@ -219,10 +219,10 @@ export default function ZoneForm({
           disabled={saving || !coordinates}
         >
           {saving
-            ? "Saving..."
+            ? t("Saving...")
             : editing
-              ? "Update Zone"
-              : "Create Zone"}
+              ? t("Update Zone")
+              : t("Create Zone")}
         </button>
 
       </fieldset>

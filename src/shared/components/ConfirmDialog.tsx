@@ -1,3 +1,4 @@
+import { useTranslation } from "react-i18next";
 import Modal from "./Modal";
 
 interface Props {
@@ -13,11 +14,12 @@ export default function ConfirmDialog({
   onClose,
   onConfirm,
 }: Props) {
+  const { t } = useTranslation();
   return (
     <Modal open={open} title="Confirm action" onClose={onClose}>
-      <p>{message}</p>
-      <button type="button" data-autofocus onClick={onClose}>Cancel</button>
-      <button type="button" onClick={onConfirm}>Confirm</button>
+      <p>{t(message)}</p>
+      <button type="button" data-autofocus onClick={onClose}>{t("Cancel")}</button>
+      <button type="button" onClick={onConfirm}>{t("Confirm")}</button>
     </Modal>
   );
 }

@@ -2,6 +2,7 @@ import { useEffect, useState } from "react";
 import { Link, useNavigate } from "react-router-dom";
 import {  Menu, Moon, Sun } from "lucide-react";
 import NotificationBell from "../components/NotificationBell";
+import LanguageSelector from "../components/LanguageSelector";
 import { useTranslation } from "react-i18next";
 import useAuth from "../../features/auth/hooks/useAuth";
 
@@ -41,6 +42,7 @@ export default function Header({ mobile, navOpen, onMenuClick }: {
       <strong>{t("Meter Data Management System")}</strong>
 
       <div className="header-actions">
+        <LanguageSelector />
         <NotificationBell />
 
         <button

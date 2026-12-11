@@ -29,6 +29,7 @@ export function formatCurrency(
     getLocale(policy.language),
     {
       style: "currency",
+      numberingSystem: "latn",
 
       currency: policy.currency || "INR",
 
@@ -53,6 +54,7 @@ export function formatDate(
     getLocale(policy.language),
     {
       day: "2-digit",
+      numberingSystem: "latn",
 
       month: "short",
 
@@ -78,6 +80,7 @@ export function formatDateTime(
     getLocale(policy.language),
     {
       day: "2-digit",
+      numberingSystem: "latn",
 
       month: "short",
 
@@ -101,6 +104,7 @@ export function formatNumber(
   return new Intl.NumberFormat(
     getLocale(policy.language),
     {
+      numberingSystem: "latn",
       maximumFractionDigits: decimals,
     },
   ).format(value);
@@ -126,6 +130,7 @@ export function formatCalendarDate(
 
   return new Intl.DateTimeFormat(getLocale(policy.language), {
     timeZone: "UTC",
+    numberingSystem: "latn",
     day: monthOnly ? undefined : "2-digit",
     month: monthOnly ? "long" : "short",
     year: "numeric",

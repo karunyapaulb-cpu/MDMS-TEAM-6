@@ -6,6 +6,7 @@ import type {
 } from "react";
 
 import { AlertTriangle } from "lucide-react";
+import { Translation } from "react-i18next";
 
 interface Props {
   children: ReactNode;
@@ -45,19 +46,17 @@ export default class ErrorBoundary extends Component<
   render() {
     if (this.state.hasError) {
       return (
-        <main className="error-boundary-page">
+        <Translation>{(t) => <main className="error-boundary-page">
           <section
             className="error-boundary-card"
             role="alert"
           >
             <AlertTriangle size={40} />
 
-            <h1>Something went wrong</h1>
+            <h1>{t("Something went wrong")}</h1>
 
             <p>
-              MDMS encountered an unexpected
-              error. Please reload the page
-              to continue.
+              {t("MDMS encountered an unexpected error. Please reload the page to continue.")}
             </p>
 
             <button
@@ -67,14 +66,14 @@ export default class ErrorBoundary extends Component<
                 window.location.reload()
               }
             >
-              Reload page
+              {t("Reload page")}
             </button>
 
             <a href="/login">
-              Return to login
+              {t("Return to login")}
             </a>
           </section>
-        </main>
+        </main>}</Translation>
       );
     }
 

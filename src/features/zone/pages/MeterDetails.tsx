@@ -1,3 +1,4 @@
+import { useTranslation } from "react-i18next";
 import ErrorState from "../../../shared/components/ErrorState";
 import { POLLING_INTERVAL } from "../../../shared/constants/appConstants";
 import { useCallback, useState } from "react";
@@ -18,6 +19,7 @@ import useApi from "../../../shared/hooks/useApi";
 import { getMeter, getUser, getReadings } from "../../../services/mdmsService";
 
 export default function MeterDetails() {
+  const { t } = useTranslation();
   const { meterId } = useParams();
   const id = Number(meterId);
 
@@ -73,7 +75,7 @@ export default function MeterDetails() {
   }
 
   if (!meter.data) {
-    return <p>Meter not found.</p>;
+    return <p>{t("Meter not found.")}</p>;
   }
 
   const m = meter.data;
@@ -89,19 +91,19 @@ export default function MeterDetails() {
 
       {meter.error && <ErrorState message={meter.error} onRetry={meter.refetch} stale />}
       <div className="details-grid">
-        <div>Owner: {owner.data?.name ?? m.userId}</div>
+        <div>{t("Owner:")}{" "}{owner.data?.name ?? m.userId}</div>
 
-        <div>Address: {m.address}</div>
+        <div>{t("Address:")}{" "}{m.address}</div>
 
         <div>
-          Status: <StatusBadge status={m.status} />
+          {t("Status:")}{" "}<StatusBadge status={m.status} />
         </div>
 
-        <div>Installed: {m.installedDate.slice(0, 10)}</div>
+        <div>{t("Installed:")}{" "}{m.installedDate.slice(0, 10)}</div>
 
-        <div>Tariff: {m.tariffCategory}</div>
+        <div>{t("Tariff:")}{" "}{m.tariffCategory}</div>
 
-        <div>Last reading: {m.lastReading} kWh</div>
+        <div>{t("Last reading:")}{" "}{m.lastReading} kWh</div>
       </div>
 
       {/* Calculated consumption chart */}

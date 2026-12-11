@@ -17,7 +17,7 @@ export default function Input({ label, error, id, ...props }: Props) {
       <label htmlFor={inputId}>{t(label)}</label>
       <input {...props} id={inputId} aria-invalid={error ? true : props["aria-invalid"]}
         aria-describedby={describedBy || undefined} />
-      {error && <small id={errorId} className="error" role="alert">{error}</small>}
+      {error && <small id={errorId} className="error" role="alert">{t(error)}</small>}
     </div>
   );
 }

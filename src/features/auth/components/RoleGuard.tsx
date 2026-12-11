@@ -1,3 +1,4 @@
+import { useTranslation } from "react-i18next";
 import { Navigate, Outlet } from "react-router-dom";
 
 import useAuth from "../hooks/useAuth";
@@ -8,10 +9,11 @@ interface Props {
 }
 
 export default function RoleGuard({ roles }: Props) {
+  const { t } = useTranslation();
   const { user, loading } = useAuth();
 
   if (loading) {
-    return <div>Loading session...</div>;
+    return <div>{t("Loading session...")}</div>;
   }
 
   if (!user) {

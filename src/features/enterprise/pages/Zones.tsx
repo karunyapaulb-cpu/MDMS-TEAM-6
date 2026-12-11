@@ -1,3 +1,4 @@
+import { useTranslation } from "react-i18next";
 import useDebouncedValue from "../../../shared/hooks/useDebouncedValue";
 import { useMemo, useCallback, useState } from "react";
 import { Link } from "react-router-dom";
@@ -46,6 +47,7 @@ const emptyForm: CreateZoneRequest = {
 const pageSize = 10;
 
 export default function Zones() {
+  const { t } = useTranslation();
   // Server-side table parameters
 
   const {
@@ -296,7 +298,7 @@ export default function Zones() {
             disabled={zones.loading || saving || impactLoading}
             onClick={() => openEdit(zone)}
           >
-            Edit
+            {t("Edit")}
           </button>
 
           <button
@@ -304,7 +306,7 @@ export default function Zones() {
             disabled={zones.loading || saving || impactLoading}
             onClick={() => changeStatus(zone)}
           >
-            {zone.status === "Active" ? "Deactivate" : "Activate"}
+            {zone.status === "Active" ? t("Deactivate") : t("Activate")}
           </button>
         </div>
       ),
@@ -320,22 +322,22 @@ export default function Zones() {
 
       {/* Success and error messages */}
 
-      {message && <p role="status">{message}</p>}
+      {message && <p role="status">{t(message)}</p>}
 
-      {error && <p role="alert">{error}</p>}
+      {error && <p role="alert">{t(error)}</p>}
 
 
-      {impactLoading && <p>Checking affected meters and users...</p>}
+      {impactLoading && <p>{t("Checking affected meters and users...")}</p>}
 
       {/* Filters and Add Zone button */}
 
       <div className="toolbar responsive-toolbar">
         <select value={status} onChange={(e) => setStatus(e.target.value)}>
-          <option value="">All statuses</option>
+          <option value="">{t("All statuses")}</option>
 
-          <option value="Active">Active</option>
+          <option value="Active">{t("Active")}</option>
 
-          <option value="Deactivated">Deactivated</option>
+          <option value="Deactivated">{t("Deactivated")}</option>
         </select>
 
         <button
@@ -343,7 +345,7 @@ export default function Zones() {
           disabled={saving || impactLoading}
           onClick={openAdd}
         >
-          Add Zone
+          {t("Add Zone")}
         </button>
       </div>
 
@@ -371,7 +373,7 @@ export default function Zones() {
 
       <Modal
         open={formOpen}
-        title={editing ? "Edit Zone" : "Add Zone"}
+        title={editing ? t("Edit Zone") : t("Add Zone")}
         onClose={() => {
           if (!saving) {
             setFormOpen(false);
@@ -402,36 +404,34 @@ export default function Zones() {
         }}
       >
         <p>
-          Are you sure you want to{" "}
-          {confirmation?.nextStatus === "Deactivated"
-            ? "deactivate"
-            : "activate"}{" "}
-          {confirmation?.zone.name}?
+          {t(confirmation?.nextStatus === "Deactivated"
+            ? "Deactivate zone {{name}}?"
+            : "Activate zone {{name}}?", { name: confirmation?.zone.name })}
         </p>
 
         {confirmation?.impact && (
           <div>
             <p>
-              Affected active meters:{" "}
+              {t("Affected active meters:")}{" "}
               <strong>{confirmation.impact.affectedMeters}</strong>
             </p>
 
             <p>
-              Affected active users:{" "}
+              {t("Affected active users:")}{" "}
               <strong>{confirmation.impact.affectedUsers}</strong>
             </p>
 
-            <p>These meters and users will be deactivated.</p>
+            <p>{t("These meters and users will be deactivated.")}</p>
           </div>
         )}
 
         {confirmation?.nextStatus === "Active" && (
           <p>
-            This restores users and meters that were deactivated by the zone.
+            {t("This restores users and meters that were deactivated by the zone.")}
           </p>
         )}
 
-        {error && <p role="alert">{error}</p>}
+        {error && <p role="alert">{t(error)}</p>}
 
         <button
           type="button"
@@ -441,11 +441,11 @@ export default function Zones() {
             setError("");
           }}
         >
-          Cancel
+          {t("Cancel")}
         </button>
 
         <button type="button" disabled={saving} onClick={confirmStatus}>
-          {saving ? "Saving..." : "Confirm"}
+          {saving ? t("Saving...") : t("Confirm")}
         </button>
       </Modal>
     </section>

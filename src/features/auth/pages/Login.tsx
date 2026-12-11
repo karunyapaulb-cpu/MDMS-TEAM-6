@@ -79,11 +79,11 @@ export default function Login() {
     <PortalLayout
       intro={
         <>
-          <h2>Meter Data Management System</h2>
+          <h2>{t("Meter Data Management System")}</h2>
           <ul className="portal-features">
-            <li><Activity size={16} aria-hidden="true" /> Real-time fleet and communication health</li>
-            <li><ShieldCheck size={16} aria-hidden="true" /> Automated validation, estimation and audit trail</li>
-            <li><ChartNoAxesCombined size={16} aria-hidden="true" /> Reports and exports for billing and planning</li>
+            <li><Activity size={16} aria-hidden="true" /> {t("Real-time fleet and communication health")}</li>
+            <li><ShieldCheck size={16} aria-hidden="true" /> {t("Automated validation, estimation and audit trail")}</li>
+            <li><ChartNoAxesCombined size={16} aria-hidden="true" /> {t("Reports and exports for billing and planning")}</li>
           </ul>
         </>
       }
@@ -112,7 +112,7 @@ export default function Login() {
                 },
               })}
             />
-            {errors.email && <p id="login-email-error" className="portal-error" role="alert">{errors.email.message}</p>}
+            {errors.email?.message && <p id="login-email-error" className="portal-error" role="alert">{t(errors.email.message)}</p>}
           </div>
 
           <div className="portal-field">
@@ -122,16 +122,16 @@ export default function Login() {
                 id="login-password"
                 type={showPassword ? "text" : "password"}
                 autoComplete="current-password"
-                placeholder="Enter your password"
+                placeholder={t("Enter your password")}
                 aria-invalid={Boolean(errors.password)}
                 aria-describedby={errors.password ? "login-password-error" : undefined}
                 {...register("password", { required: "Password is required" })}
               />
-              <button type="button" aria-controls="login-password" aria-label={showPassword ? "Hide password" : "Show password"} onClick={() => setShowPassword(!showPassword)}>
+              <button type="button" aria-controls="login-password" aria-label={showPassword ? t("Hide password") : t("Show password")} onClick={() => setShowPassword(!showPassword)}>
                 {t(showPassword ? "Hide" : "Show")}
               </button>
             </div>
-            {errors.password && <p id="login-password-error" className="portal-error" role="alert">{errors.password.message}</p>}
+            {errors.password?.message && <p id="login-password-error" className="portal-error" role="alert">{t(errors.password.message)}</p>}
           </div>
 
           <div className="portal-form-options">
@@ -139,7 +139,7 @@ export default function Login() {
             <Link to="/forgot-password">{t("Forgot password?")}</Link>
           </div>
 
-          {error && <p className="portal-error" role="alert">{error}</p>}
+          {error && <p className="portal-error" role="alert">{t(error)}</p>}
 
           <button className="portal-submit" type="submit" disabled={isSubmitting}>
             {t(isSubmitting ? "Signing in..." : "Sign in")}

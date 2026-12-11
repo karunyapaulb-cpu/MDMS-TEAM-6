@@ -1192,6 +1192,7 @@ td {
 @media print {
   .sidebar,
   .header,
+  .no-print,
   button {
     display: none !important;
   }

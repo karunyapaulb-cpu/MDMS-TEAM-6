@@ -5,6 +5,7 @@ import { Bar, BarChart, CartesianGrid, ResponsiveContainer, Tooltip, XAxis, YAxi
 import Skeleton from "./Skeleton";
 import useApi from "../hooks/useApi";
 import type { Reading } from "../types/models";
+import { getLocale } from "../utils/formatters";
 import "./reading-usage-trend.css";
 
 export type UsageGrouping = "Hour" | "Day" | "Week" | "Month";
@@ -20,11 +21,6 @@ interface Props {
 
 const dayMs = 86_400_000;
 const hourMs = 3_600_000;
-const shortDate = new Intl.DateTimeFormat("en-IN", { day: "numeric", month: "short", timeZone: "UTC" });
-const fullDate = new Intl.DateTimeFormat("en-IN", { day: "numeric", month: "short", year: "numeric", timeZone: "UTC" });
-const monthDate = new Intl.DateTimeFormat("en-IN", { month: "short", year: "numeric", timeZone: "UTC" });
-const units = new Intl.NumberFormat("en-IN", { maximumFractionDigits: 3 });
-const axisUnits = new Intl.NumberFormat("en-IN", { notation: "compact", maximumSignificantDigits: 3 });
 
 function monthStart(timestamp: number) {
   const date = new Date(timestamp);
@@ -37,7 +33,15 @@ function nextMonth(timestamp: number) {
 }
 
 export default function ReadingUsageTrend({ loadReadings, maxDays, from, to, grouping, color }: Props) {
-  const { t } = useTranslation();
+  const { t, i18n } = useTranslation();
+  const locale = getLocale(i18n.language);
+  const { shortDate, fullDate, monthDate, units, axisUnits } = useMemo(() => ({
+    shortDate: new Intl.DateTimeFormat(locale, { day: "numeric", month: "short", timeZone: "UTC" }),
+    fullDate: new Intl.DateTimeFormat(locale, { day: "numeric", month: "short", year: "numeric", timeZone: "UTC" }),
+    monthDate: new Intl.DateTimeFormat(locale, { month: "short", year: "numeric", timeZone: "UTC" }),
+    units: new Intl.NumberFormat(locale, { maximumFractionDigits: 3 }),
+    axisUnits: new Intl.NumberFormat(locale, { notation: "compact", maximumSignificantDigits: 3 }),
+  }), [locale]);
   const fillId = useId();
   const start = Date.parse(from);
   const end = Date.parse(to) + dayMs;
@@ -88,12 +92,12 @@ export default function ReadingUsageTrend({ loadReadings, maxDays, from, to, gro
     }
 
     return [...byStart.values()];
-  }, [supportedRange, report.loading, report.data, grouping, start, end]);
+  }, [supportedRange, report.loading, report.data, grouping, start, end, shortDate, fullDate, monthDate]);
 
-  if (!validDates) return <p>Select a valid date range to view the trend.</p>;
-  if (!supportedRange) return <p>Select a shorter date range to view the trend.</p>;
+  if (!validDates) return <p>{t("Select a valid date range to view the trend.")}</p>;
+  if (!supportedRange) return <p>{t("Select a shorter date range to view the trend.")}</p>;
   if (report.loading) return <Skeleton />;
-  if (report.error) return <p role="alert">Unable to load the usage trend. Try a shorter date range.</p>;
+  if (report.error) return <p role="alert">{t("Unable to load the usage trend. Try a shorter date range.")}</p>;
   if (!report.data?.length) return <p>{t("No readings match the selected filters.")}</p>;
 
   const total = buckets.reduce((sum, point) => sum + (point.value ?? 0), 0);
@@ -109,7 +113,7 @@ export default function ReadingUsageTrend({ loadReadings, maxDays, from, to, gro
       <dl className="reading-usage-summary">
         <div><dt>{t("Total usage")}</dt><dd>{units.format(total)} kWh</dd></div>
         <div><dt>{t("Peak period")}</dt><dd>{units.format(peak?.value ?? 0)} kWh</dd></div>
-        <div><dt>{t("Readings")}</dt><dd>{report.data.length.toLocaleString("en-IN")}</dd></div>
+        <div><dt>{t("Readings")}</dt><dd>{report.data.length.toLocaleString(locale)}</dd></div>
       </dl>
 
       <div className="workspace-chart reading-usage-chart">

@@ -1,3 +1,4 @@
+import { useTranslation } from "react-i18next";
 import ErrorState from "../../../shared/components/ErrorState";
 import { useCallback } from "react";
 
@@ -15,6 +16,7 @@ import {
 } from "../../../services/mdmsService";
 
 export default function Settings() {
+  const { t } = useTranslation();
   const settings = useApi(useCallback(() => getEnterpriseSettings(), []));
 
   return (
@@ -42,9 +44,9 @@ export default function Settings() {
           {(values, update) => (
             <>
               <div className="settings-section">
-                <h3>System Policies</h3>
+                <h3>{t("System Policies")}</h3>
 
-                <label>Data Retention Period (days)</label>
+                <label>{t("Data Retention Period (days)")}</label>
 
                 <input
                   type="number"
@@ -57,7 +59,7 @@ export default function Settings() {
                   }
                 />
 
-                <label>Auto Logout Duration (minutes)</label>
+                <label>{t("Auto Logout Duration (minutes)")}</label>
 
                 <input
                   type="number"
@@ -70,7 +72,7 @@ export default function Settings() {
                   }
                 />
 
-                <label>Audit Log Retention (days)</label>
+                <label>{t("Audit Log Retention (days)")}</label>
 
                 <input
                   type="number"
@@ -85,24 +87,24 @@ export default function Settings() {
               </div>
 
               <div className="settings-section">
-                <h3>Localization</h3>
+                <h3>{t("Localization")}</h3>
 
-                <label>Time Zone</label>
+                <label>{t("Time Zone")}</label>
 
                 <select
                   value={values.timeZone}
                   onChange={(e) => update("timeZone", e.target.value)}
                 >
-                  <option value="Asia/Kolkata">India Standard Time</option>
+                  <option value="Asia/Kolkata">{t("India Standard Time")}</option>
 
                   <option value="UTC">UTC</option>
 
-                  <option value="Europe/London">London</option>
+                  <option value="Europe/London">{t("London")}</option>
 
-                  <option value="America/New_York">New York</option>
+                  <option value="America/New_York">{t("New York")}</option>
                 </select>
 
-                <label>Language</label>
+                <label>{t("Language")}</label>
 
                 <select
                   value={values.language}
@@ -113,7 +115,7 @@ export default function Settings() {
                   <option>Hindi</option>
                 </select>
 
-                <label>Currency</label>
+                <label>{t("Currency")}</label>
 
                 <select
                   value={values.currency}

@@ -13,6 +13,7 @@ import API from "../../../services/http";
 
 import useApi from "../../../shared/hooks/useApi";
 import ChartCard from "../../../shared/components/ChartCard";
+import { getLocale } from "../../../shared/utils/formatters";
 
 interface UserStatus {
   year: number;
@@ -21,7 +22,8 @@ interface UserStatus {
 }
 
 export default function UserStatusChart() {
-  const { t } = useTranslation();
+  const { t, i18n } = useTranslation();
+  const locale = getLocale(i18n.language);
   const currentYear = new Date().getFullYear();
 
   const [year, setYear] = useState(currentYear);
@@ -49,7 +51,7 @@ export default function UserStatusChart() {
   const total = data[0].value + data[1].value;
   const yearSelector = (
     <select
-      aria-label="User status year"
+      aria-label={t("User status year")}
       value={year}
       onChange={(e) => setYear(Number(e.target.value))}
     >
@@ -87,7 +89,7 @@ export default function UserStatusChart() {
               </ResponsiveContainer>
             )}
             <div className="user-status-total">
-              <strong>{status.loading ? "–" : total.toLocaleString()}</strong>
+              <strong>{status.loading ? "–" : total.toLocaleString(locale)}</strong>
               <span>{t("Total users")}</span>
             </div>
           </div>
@@ -96,8 +98,13 @@ export default function UserStatusChart() {
             {data.map(({ name, value, color }) => (
               <div key={name} className="user-status-stat">
                 <span><i aria-hidden="true" style={{ backgroundColor: color }} />{t(name)}</span>
-                <strong>{status.loading ? "–" : value.toLocaleString()}</strong>
-                <small>{status.loading ? "Loading…" : `${total ? (value / total * 100).toFixed(1) : "0.0"}% of users`}</small>
+                <strong>{status.loading ? "–" : value.toLocaleString(locale)}</strong>
+                <small>{status.loading ? t("Loading…") : t("{{percentage}}% of users", {
+                  percentage: (total ? value / total * 100 : 0).toLocaleString(locale, {
+                    minimumFractionDigits: 1,
+                    maximumFractionDigits: 1,
+                  }),
+                })}</small>
               </div>
             ))}
           </div>

@@ -53,7 +53,7 @@ usePolling(
 
   if (summary.loading) return <Skeleton />;
   if (summary.error && !summary.data) return <ErrorState message={summary.error} onRetry={summary.refetch} />;
-  if (!summary.data) return <p>No dashboard data.</p>;
+  if (!summary.data) return <p>{t("No dashboard data.")}</p>;
 
   const data = summary.data;
   const metrics = [
@@ -151,7 +151,7 @@ usePolling(
           ) : (
             <ul
               className="enterprise-alerts"
-              aria-label="Recent critical alerts"
+              aria-label={t("Recent critical alerts")}
             >
               {data.recentAlerts.slice(0, 3).map((alert) => (
                 <li key={alert.id}>

@@ -1,3 +1,4 @@
+import { useTranslation } from "react-i18next";
 import {
   isRouteErrorResponse,
   useRouteError,
@@ -7,6 +8,7 @@ import {
 import { AlertTriangle } from "lucide-react";
 
 export default function RouteError() {
+  const { t } = useTranslation();
   const error = useRouteError();
 
   const status = isRouteErrorResponse(error)
@@ -37,9 +39,9 @@ export default function RouteError() {
 
         <h1>{status}</h1>
 
-        <h2>{title}</h2>
+        <h2>{t(title)}</h2>
 
-        <p>{message}</p>
+        <p>{t(message)}</p>
 
         <button
           type="button"
@@ -48,11 +50,11 @@ export default function RouteError() {
             window.location.reload()
           }
         >
-          Try again
+          {t("Try again")}
         </button>
 
         <Link to="/login" replace>
-          Return to login
+          {t("Return to login")}
         </Link>
       </section>
     </main>
